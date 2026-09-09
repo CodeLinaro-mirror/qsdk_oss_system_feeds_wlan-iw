@@ -76,9 +76,9 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
   *
   * @NL80211_CMD_GET_FTM_RESPONDER_STATS: Retrieve FTM responder statistics, in
   *	the %NL80211_ATTR_FTM_RESPONDER_STATS attribute.
-@@ -1336,6 +1346,92 @@
-  *      %NL80211_ATTR_MLO_TTLM_ULINK attributes are used to specify the
-  *      TID to Link mapping for downlink/uplink traffic.
+@@ -1351,6 +1361,92 @@
+  *	control EPCS configuration. Used to notify userland on the current state
+  *	of EPCS.
   *
 + * @NL80211_CMD_ASSOC_MLO_RECONF: For a non-AP MLD station, request to
 + *      add/remove links to/from the association. To indicate link
@@ -169,7 +169,7 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
   * @NL80211_CMD_UPDATE_HE_MUEDCA_PARAMS: Updated MU-EDCA parameters from driver.
   *	This event is used to update dynamic MU-EDCA parameters in Beacon frame,
   *	coming from driver and now need to be reflected in Beacon frame.
-@@ -1621,7 +1717,24 @@ enum nl80211_commands {
+@@ -1636,7 +1732,24 @@ enum nl80211_commands {
  	NL80211_CMD_ASSOC_MLO_RECONF,
  	NL80211_CMD_EPCS_CFG,
  
@@ -195,7 +195,7 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
  	NL80211_CMD_UPDATE_HE_MUEDCA_PARAMS,
  
  	/* To be Deprecated from ATH QSDK, once we upstream
-@@ -2322,7 +2435,8 @@ enum nl80211_commands {
+@@ -2354,7 +2467,8 @@ enum nl80211_commands {
   * @NL80211_ATTR_PEER_AID: Association ID for the peer TDLS station (u16).
   *	This is similar to @NL80211_ATTR_STA_AID but with a difference of being
   *	allowed to be used with the first @NL80211_CMD_SET_STATION command to
@@ -205,7 +205,7 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
   *
   * @NL80211_ATTR_COALESCE_RULE: Coalesce rule information.
   *
-@@ -2668,7 +2782,8 @@ enum nl80211_commands {
+@@ -2700,7 +2814,8 @@ enum nl80211_commands {
   *      a flow is assigned on each round of the DRR scheduler.
   * @NL80211_ATTR_HE_CAPABILITY: HE Capability information element (from
   *	association request when used with NL80211_CMD_NEW_STATION). Can be set
@@ -215,7 +215,7 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
   *
   * @NL80211_ATTR_AP_PS: enable/disable AP power save.
   * 	This attribute type is u8 and valid range is 0 to 1.
-@@ -2902,8 +3017,9 @@ enum nl80211_commands {
+@@ -2934,8 +3049,9 @@ enum nl80211_commands {
   *	index. If the userspace includes more RNR elements than number of
   *	MBSSID elements then these will be added in every EMA beacon.
   *
@@ -227,27 +227,16 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
   *
   * @NL80211_ATTR_BSS_DUMP_INCLUDE_USE_DATA: Include BSS usage data, i.e.
   *	include BSSes that can only be used in restricted scenarios and/or
-@@ -2932,22 +3048,178 @@ enum nl80211_commands {
-  *
-  * @NL80211_ATTR_VIF_RADIO_MASK: Bitmask of allowed radios (u32).
-  *	A value of 0 means all radios.
-- * @NL80211_ATTR_SUPPORTED_SELECTORS: supported selectors, array of
-- *	supported selectors as defined by IEEE 802.11 7.3.2.2 but without the
-- *	length restriction (at most %NL80211_MAX_SUPP_SELECTORS).
-+ * @NL80211_ATTR_SUPPORTED_SELECTORS: supported BSS Membership Selectors, array
-+ *	of supported selectors as defined by IEEE Std 802.11-2020 9.4.2.3 but
-+ *	without the length restriction (at most %NL80211_MAX_SUPP_SELECTORS).
-  *	This can be used to provide a list of selectors that are implemented
+@@ -2972,11 +3088,171 @@ enum nl80211_commands {
   *	by the supplicant. If not given, support for SAE_H2E is assumed.
   *
   * @NL80211_ATTR_MLO_RECONF_REM_LINKS: (u16) A bitmask of the links requested
-- * 	to be removed from the MLO association.
-+ *      to be removed from the MLO association.
+- *      to be removed from the MLO association.
++ *	to be removed from the MLO association.
   *
   * @NL80211_ATTR_EPCS: Flag attribute indicating that EPCS is enabled for a
-- * 	station interface.
-+ *	station interface.
-+ *
+  *	station interface.
+  *
 + * @NL80211_ATTR_EXT_MLD_CAPA_AND_OPS: Extended MLD capabilities and operations.
 + *	For association and link reconfiguration, indicates extra capabilities
 + *	that userspace implements, currently only "BTM MLD Recommendation For
@@ -302,11 +291,7 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
 + *
 + * @NL80211_ATTR_EPP_PEER: A flag attribute to indicate if the peer is an EPP
 + *	STA. Used with %NL80211_CMD_NEW_STA and %NL80211_CMD_ADD_LINK_STA
-  *
-- * @NL80211_ATTR_WIPHY_RADIO_INDEX: Integer attribute denoting the index of
-- * 	the radio in interest. Internally a value of 0xff is used to indicate
-- * 	this attribute is not present, and hence any associated attributes are
-- * 	deemed to be applicable to all radios
++ *
 + * @NL80211_ATTR_UHR_CAPABILITY: UHR Capability information element (from
 + *	association request when used with NL80211_CMD_NEW_STATION). Can be set
 + *	only if HE/EHT are also available.
@@ -412,10 +397,10 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
 + *
 + * @NL80211_ATTR_NPCA_PRIMARY_FREQ: NPCA primary channel (u32)
 + * @NL80211_ATTR_NPCA_PUNCT_BITMAP: NPCA puncturing bitmap (u32)
-  *
-  * @NL80211_ATTR_HE_MUEDCA_PARAMS: MU-EDCA AC parameters for the
-  *	%NL80211_CMD_UPDATE_HE_MUEDCA_PARAMS command.
-@@ -3012,25 +3284,9 @@ enum nl80211_commands {
+  * @NL80211_ATTR_ASSOC_MLD_EXT_CAPA_OPS: Extended MLD capabilities and
+  *	operations that userspace implements to use during association/ML
+  *	link reconfig, currently only "BTM MLD Recommendation For Multiple
+@@ -3074,25 +3350,9 @@ enum nl80211_commands {
   * @NL80211_ATTR_CFP: Indicate whether the particular vdev supports control
   *      frame protection
   *
@@ -441,7 +426,7 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
   * @NL80211_ATTR_PCIE: Nested attributes associated with PCIe low power and
   *	gen/lane mode transitions. See &enum nl80211_pcie_attrs
   *
-@@ -3109,17 +3365,10 @@ enum nl80211_commands {
+@@ -3171,17 +3431,10 @@ enum nl80211_commands {
   * @NL80211_ATTR_CU_TYPE: (u8) Critical Update type, see &enum nl80211_cu_type.
   *      Used with %NL80211_CMD_CRITICAL_UPDATE.
   *
@@ -459,7 +444,7 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
   * @NL80211_ATTR_SMD_TARGET_MLD_ADDR: Binary attribute containing the 6-byte
   *      MAC address of the target AP MLD for SMD BSS Transition.
   *
-@@ -3757,10 +4006,49 @@ enum nl80211_attrs {
+@@ -3819,10 +4072,48 @@ enum nl80211_attrs {
  	NL80211_ATTR_MLO_RECONF_REM_LINKS,
  	NL80211_ATTR_EPCS,
  
@@ -506,11 +491,10 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
 +
 +	NL80211_ATTR_NPCA_PRIMARY_FREQ,
 +	NL80211_ATTR_NPCA_PUNCT_BITMAP,
-+
+ 
  	NL80211_ATTR_WIPHY_ANTENNA_GAIN,
  
- 	NL80211_ATTR_HE_MUEDCA_PARAMS,
-@@ -3812,15 +4100,8 @@ enum nl80211_attrs {
+@@ -3874,15 +4165,8 @@ enum nl80211_attrs {
  
  	NL80211_ATTR_CIGTK,
  
@@ -526,7 +510,7 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
  	NL80211_ATTR_PCIE,
  	NL80211_ATTR_DCVS,
  	NL80211_ATTR_DPS_ASSIST,
-@@ -3852,8 +4133,6 @@ enum nl80211_attrs {
+@@ -3913,8 +4197,6 @@ enum nl80211_attrs {
  	NL80211_ATTR_CU_TYPE,
  	NL80211_ATTR_CU_STATE,
  
@@ -535,3 +519,19 @@ Signed-off-by: Dhanavandhana Kannan <dhanavan@qti.qualcomm.com>
  	NL80211_ATTR_SMD_TARGET_MLD_ADDR,
  	NL80211_ATTR_SMD_SNONCE,
  	NL80211_ATTR_SMD_ANONCE,
+@@ -3942,13 +4226,14 @@ enum nl80211_attrs {
+ 	NL80211_ATTR_SMD_STA_LINK_MACS,
+-	NL80211_ATTR_SMD_STA_LINK_MAC,
+ 	NL80211_ATTR_SMD_PREFERRED_TARGET,
+ 	NL80211_ATTR_SMD_LINK_TRANSITION_STATE,
+ 	NL80211_ATTR_SMD_CTX,
+ 
+ 	NL80211_ATTR_STA_MAPC,
+ 	NL80211_ATTR_MAPC_HW_CAPS,
+ 	NL80211_ATTR_MAPC_MAX_CTDMA_PEERS,
+ 	NL80211_ATTR_SMD_ROAM_STA,
+ 	NL80211_ATTR_STA_ISOLATED,
++	NL80211_ATTR_SMD_DELETE_TARGET_MLD_ADDRS,
++	NL80211_ATTR_SMD_STATS,
+ 
+ 	/* add attributes here, update the policy in nl80211.c */

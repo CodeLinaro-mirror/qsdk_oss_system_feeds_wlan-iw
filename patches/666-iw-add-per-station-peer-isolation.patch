@@ -149,11 +149,13 @@ Index: iw-6.9/nl80211.h
   * @NUM_NL80211_ATTR: total number of nl80211_attrs available
   * @NL80211_ATTR_MAX: highest attribute number currently defined
   * @__NL80211_ATTR_AFTER_LAST: internal use
-@@ -3887,6 +3891,7 @@ enum nl80211_attrs {
+@@ -3944,8 +3948,9 @@ enum nl80211_attrs {
+ 	NL80211_ATTR_STA_MAPC,
  	NL80211_ATTR_MAPC_HW_CAPS,
  	NL80211_ATTR_MAPC_MAX_CTDMA_PEERS,
  	NL80211_ATTR_SMD_ROAM_STA,
 +	NL80211_ATTR_STA_ISOLATED,
+ 
  	/* add attributes here, update the policy in nl80211.c */
  
  	__NL80211_ATTR_AFTER_LAST,

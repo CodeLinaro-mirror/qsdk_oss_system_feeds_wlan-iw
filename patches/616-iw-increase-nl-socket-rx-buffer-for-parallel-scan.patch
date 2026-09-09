@@ -22,13 +22,13 @@ Signed-off-by: Vinay Adella <vadella@qti.qualcomm.com>
 
 --- a/iw.c
 +++ b/iw.c
-@@ -61,7 +61,8 @@ static int nl80211_init(struct nl80211_state *state)
+@@ -55,6 +55,9 @@ static int nl80211_init(struct nl80211_s
  		goto out_handle_destroy;
  	}
-
--	nl_socket_set_buffer_size(state->nl_sock, 8192, 8192);
+ 
 +	/* Increase rx buffer to 1 MB to handle parallel scan results */
 +	nl_socket_set_buffer_size(state->nl_sock, 1024 * 1024, 8192);
-
++
  	/* try to set NETLINK_EXT_ACK to 1, ignoring errors */
  	err = 1;
+ 	setsockopt(nl_socket_get_fd(state->nl_sock), SOL_NETLINK,

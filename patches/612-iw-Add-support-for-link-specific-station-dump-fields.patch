@@ -22,11 +22,11 @@ Signed-off-by: Sivashankari Madhavan <quic_sivamadh@quicinc.com>
 --- a/station.c
 +++ b/station.c
 @@ -148,9 +148,11 @@ static void parse_tid_stats(struct nlatt
- 		printf("\n\tTXQs:%s", txqbuf);
+ 		printf("%sTXQs:%s", indent, txqbuf);
  }
  
--static void parse_bss_param(struct nlattr *bss_param_attr)
-+static void parse_bss_param(struct nlattr *bss_param_attr,
+-static void parse_bss_param(struct nlattr *bss_param_attr, const char *indent)
++static void parse_bss_param(struct nlattr *bss_param_attr, const char *indent,
 +			    struct nlattr *tb[NL80211_ATTR_MAX + 1])
  {
  	struct nlattr *bss_param_info[NL80211_STA_BSS_PARAM_MAX + 1], *info;
@@ -95,19 +95,19 @@ Signed-off-by: Sivashankari Madhavan <quic_sivamadh@quicinc.com>
  
 -	info = bss_param_info[NL80211_STA_BSS_PARAM_DTIM_PERIOD];
 -	if (info)
--		printf("\n\tDTIM period:\t%u", nla_get_u8(info));
+-		printf("%sDTIM period:\t%u", indent, nla_get_u8(info));
 -	info = bss_param_info[NL80211_STA_BSS_PARAM_BEACON_INTERVAL];
 -	if (info)
--		printf("\n\tbeacon interval:%u", nla_get_u16(info));
+-		printf("%sbeacon interval:%u", indent, nla_get_u16(info));
  	info = bss_param_info[NL80211_STA_BSS_PARAM_CTS_PROT];
  	if (info) {
- 		printf("\n\tCTS protection:");
-@@ -622,7 +665,7 @@ static int print_sta_handler(struct nl_m
+ 		printf("%sCTS protection:", indent);
+@@ -429,7 +472,7 @@ static void print_nested_sta_handler(str
  	    !strcmp((char *)arg, "-v"))
- 		parse_tid_stats(sinfo[NL80211_STA_INFO_TID_STATS]);
- 	if (sinfo[NL80211_STA_INFO_BSS_PARAM])
--		parse_bss_param(sinfo[NL80211_STA_INFO_BSS_PARAM]);
-+		parse_bss_param(sinfo[NL80211_STA_INFO_BSS_PARAM], tb);
- 	if (sinfo[NL80211_STA_INFO_CONNECTED_TIME])
- 		printf("\n\tconnected time:\t%u seconds",
- 			nla_get_u32(sinfo[NL80211_STA_INFO_CONNECTED_TIME]));
+ 		parse_tid_stats(link_sinfo[NL80211_STA_INFO_TID_STATS], indent);
+ 	if (link_sinfo[NL80211_STA_INFO_BSS_PARAM])
+-		parse_bss_param(link_sinfo[NL80211_STA_INFO_BSS_PARAM], indent);
++		parse_bss_param(link_sinfo[NL80211_STA_INFO_BSS_PARAM], indent, tb);
+ 	if (link_sinfo[NL80211_STA_INFO_CONNECTED_TIME])
+ 		printf("%sconnected time:\t%u seconds", indent,
+ 			nla_get_u32(link_sinfo[NL80211_STA_INFO_CONNECTED_TIME]));

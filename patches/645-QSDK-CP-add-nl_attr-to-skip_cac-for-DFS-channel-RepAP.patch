@@ -13,14 +13,12 @@ diff --git a/nl80211.h b/nl80211.h
 index a2fa840..83cbad8 100644
 --- a/nl80211.h
 +++ b/nl80211.h
-@@ -3595,6 +3595,8 @@ enum nl80211_attrs {
- 
+@@ -3675,5 +3675,6 @@ enum nl80211_attrs {
  	NL80211_ATTR_QOS_MGMT,
- 
 +	NL80211_ATTR_SKIP_CAC,
-+
  	NL80211_ATTR_6GHZ_DEVICE_DEPLOYMENT_TYPE,
- 	/* add attributes here, update the policy in nl80211.c */
+ 
+ 	NL80211_ATTR_PCIE,
  
 -- 
 2.34.1

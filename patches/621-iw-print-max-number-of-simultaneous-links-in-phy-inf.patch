@@ -68,17 +68,18 @@ Wiphy phy00
 
 Signed-off-by: Mohan Raj <quic_mrajraje@quicinc.com>
 ---
- info.c | 25 +++++++++++++++++++++++
+ info.c | 25 ++++++++++++++++++++++++
  1 file changed, 25 insertions(+)
 
 diff --git a/info.c b/info.c
 index bc6cbc2..5290dc8 100644
 --- a/info.c
 +++ b/info.c
-@@ -853,6 +853,31 @@ broken_combination:
- 		printf("\n");
+@@ -951,6 +951,31 @@ static int print_phy_handler(struct nl_msg *msg, void *arg)
+ 		if (!have_combinations)
+ 			printf("\tGlobal interface combinations are not supported\n");
  	}
- 
++
 +	if (tb_msg[NL80211_ATTR_IFTYPE_EXT_CAPA]) {
 +		int rem_ext = 0;
 +		struct nlattr *tb1[NL80211_ATTR_MAX + 1];
@@ -103,10 +104,8 @@ index bc6cbc2..5290dc8 100644
 +			}
 +		}
 +	}
-+
+ 
  	return NL_SKIP;
  }
- 
 -- 
 2.34.1
-

@@ -50,10 +50,10 @@ Signed-off-by: Amith A <amitajit@qti.qualcomm.com>
  static int print_phy_handler(struct nl_msg *msg, void *arg)
  {
  	struct nlattr *tb_msg[NL80211_ATTR_MAX + 1];
-@@ -1169,6 +1186,12 @@ broken_combination:
+@@ -981,6 +998,12 @@ static int print_phy_handler(struct nl_msg *msg, void *arg)
  		}
  	}
- 
+
 +	if (tb_msg[NL80211_ATTR_6GHZ_DEVICE_DEPLOYMENT_TYPE]) {
 +		__u8 dev_deployment_type = nla_get_u8(tb_msg[NL80211_ATTR_6GHZ_DEVICE_DEPLOYMENT_TYPE]);
 +
@@ -77,10 +77,11 @@ Signed-off-by: Amith A <amitajit@qti.qualcomm.com>
   * @NUM_NL80211_ATTR: total number of nl80211_attrs available
   * @NL80211_ATTR_MAX: highest attribute number currently defined
   * @__NL80211_ATTR_AFTER_LAST: internal use
-@@ -3577,7 +3580,18 @@ enum nl80211_attrs {
- 	NL80211_ATTR_TSF,
- 	NL80211_ATTR_RXMGMT_LINK_REMOVAL_UPDATE,
- 	NL80211_ATTR_DYNAMIC_CHAIN_MASK,
+@@ -3651,6 +3651,16 @@ enum nl80211_attrs {
+	NL80211_ATTR_TSF,
+	NL80211_ATTR_RXMGMT_LINK_REMOVAL_UPDATE,
+	NL80211_ATTR_DYNAMIC_CHAIN_MASK,
+
 +	NL80211_ATTR_ML_MAX_REC_LINKS,
 +
 +	NL80211_ATTR_ERP,
@@ -89,13 +90,10 @@ Signed-off-by: Amith A <amitajit@qti.qualcomm.com>
 +	NL80211_ATTR_ADVERTISED_TTLM_EXPEC_DUR_UPDATE,
 +
 +	NL80211_ATTR_QOS_MGMT,
-+
-+	NL80211_ATTR_ASSOC_MLD_EXT_CAPA_OPS,
- 
 +	NL80211_ATTR_6GHZ_DEVICE_DEPLOYMENT_TYPE,
- 	/* add attributes here, update the policy in nl80211.c */
- 
- 	__NL80211_ATTR_AFTER_LAST,
++
+ 	NL80211_ATTR_SMD_ENABLED,
+ 	NL80211_ATTR_SMD_PTK_MODE,
 @@ -4360,6 +4374,8 @@ enum nl80211_band_attr {
  	NL80211_BAND_ATTR_S1G_MCS_NSS_SET,
  	NL80211_BAND_ATTR_S1G_CAPA,

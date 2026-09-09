@@ -29,12 +29,10 @@ Signed-off-by: Rameshkumar Sundaram <quic_ramess@quicinc.com>
  util.c      | 9 +++++++++
  5 files changed, 18 insertions(+), 8 deletions(-)
 
-diff --git a/interface.c b/interface.c
-index 0881172..4d45667 100644
 --- a/interface.c
 +++ b/interface.c
-@@ -768,11 +768,11 @@ static int handle_chan(struct nl80211_state *state, struct nl_msg *msg,
- 
+@@ -790,11 +790,11 @@ static int handle_chan(struct nl80211_st
+ #ifdef IW_FULL
  SECTION(switch);
  COMMAND(switch, freq,
 -	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|320MHz] [beacons <count>] [block-tx]\n"
@@ -48,23 +46,9 @@ index 0881172..4d45667 100644
  	NL80211_CMD_CHANNEL_SWITCH, 0, CIB_NETDEV, handle_chan,
  	"Switch the operating channel by sending a channel switch announcement (CSA)."
  	"6GHz channels expects '6G' in argument. Defaults to 5GHz or 2GHz channels");
-diff --git a/iw.h b/iw.h
-index 4983506..ce74dec 100644
---- a/iw.h
-+++ b/iw.h
-@@ -117,6 +117,7 @@ struct chandef {
- 	unsigned int control_freq;
- 	unsigned int center_freq1;
- 	unsigned int center_freq2;
-+	unsigned int ru_punct_bmap;
- };
- 
- #define ARRAY_SIZE(ar) (sizeof(ar)/sizeof(ar[0]))
-diff --git a/mesh.c b/mesh.c
-index 0fb98a3..e8435b3 100644
 --- a/mesh.c
 +++ b/mesh.c
-@@ -588,7 +588,7 @@ static int join_mesh(struct nl80211_state *state,
+@@ -588,7 +588,7 @@ static int join_mesh(struct nl80211_stat
   nla_put_failure:
  	return -ENOBUFS;
  }
@@ -73,57 +57,11 @@ index 0fb98a3..e8435b3 100644
  	" [basic-rates <rate in Mbps,rate2,...>]], [mcast-rate <rate in Mbps>]"
  	" [beacon-interval <time in TUs>] [dtim-period <value>]"
  	" [vendor_sync on|off] [<param>=<value>]*",
-diff --git a/phy.c b/phy.c
-index 5b8043c..b03b06f 100644
---- a/phy.c
-+++ b/phy.c
-@@ -200,13 +200,13 @@ static int handle_freq(struct nl80211_state *state, struct nl_msg *msg,
- 
- COMMAND(set, freq,
- 	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz]\n"
--	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]]",
-+	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]] [ru-puncturing-bitmap <bitmap>]",
- 	NL80211_CMD_SET_WIPHY, 0, CIB_PHY, handle_freq,
- 	"Set frequency/channel the hardware is using, including HT\n"
- 	"configuration.");
- COMMAND(set, freq,
- 	"<freq> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz]\n"
--	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]]",
-+	"<control freq> [5|10|20|40|80|80+80|160|320] [<center1_freq> [<center2_freq>]] [ru-puncturing-bitmap <bitmap>]",
- 	NL80211_CMD_SET_WIPHY, 0, CIB_NETDEV, handle_freq, NULL);
- 
- static int handle_chan(struct nl80211_state *state, struct nl_msg *msg,
-@@ -222,9 +222,9 @@ static int handle_chan(struct nl80211_state *state, struct nl_msg *msg,
- 
- 	return put_chandef(msg, &chandef);
- }
--COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz]",
-+COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz] [ru-puncturing-bitmap <bitmap>]",
- 	NL80211_CMD_SET_WIPHY, 0, CIB_PHY, handle_chan, NULL);
--COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz] [6G]",
-+COMMAND(set, channel, "<channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz|160MHz|320MHz] [6G] [ru-puncturing-bitmap <bitmap>]",
- 	NL80211_CMD_SET_WIPHY, 0, CIB_NETDEV, handle_chan, NULL);
- 
- 
-diff --git a/util.c b/util.c
-index 7b3bac1..ea51848 100644
 --- a/util.c
 +++ b/util.c
-@@ -697,6 +697,11 @@ int parse_freqchan(struct chandef *chandef, bool chan, int argc, char **argv,
- 	res = parse_freqs(chandef, argc - 1, argv + 1, &_parsed);
- 
-  out:
-+	if (!res && (argc - _parsed) > 1 && strcmp(argv[_parsed], "ru-puncturing-bitmap") == 0) {
-+		chandef->ru_punct_bmap = strtoul(argv[_parsed+1], &end, 0);
-+		_parsed += 2;
-+	}
-+
- 	/* Error out if parsed is NULL. */
- 	if (!parsed && _parsed != argc)
- 		return 1;
-@@ -747,6 +752,10 @@ int put_chandef(struct nl_msg *msg, struct chandef *chandef)
- 			    NL80211_ATTR_CENTER_FREQ2,
- 			    chandef->center_freq2);
+@@ -827,6 +827,10 @@ int put_chandef(struct nl_msg *msg, stru
+ 	if (chandef->punctured)
+ 		NLA_PUT_U32(msg, NL80211_ATTR_PUNCT_BITMAP, chandef->punctured);
  
 +	if (chandef->ru_punct_bmap)
 +		NLA_PUT_U16(msg, NL80211_ATTR_RU_PUNCT_BITMAP,
@@ -132,6 +70,3 @@ index 7b3bac1..ea51848 100644
  	return 0;
  
   nla_put_failure:
--- 
-2.7.4
-
