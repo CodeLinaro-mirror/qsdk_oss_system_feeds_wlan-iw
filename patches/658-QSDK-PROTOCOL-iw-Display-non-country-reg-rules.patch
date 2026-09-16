@@ -1,0 +1,136 @@
+From 5975a1aa81b7adb5e8ab32b16d656e5c131c1c1e Mon Sep 17 00:00:00 2001
+From: Ruiyi Zhang <ruiyi@qti.qualcomm.com>
+Date: Tue, 13 Oct 2026 10:29:53 +0800
+Subject: [PATCH] QSDK:PROTOCOL:iw: Display non-country reg rules
+
+In "iw reg get", non-country rules are grouped under a separate
+"Non-Country rules:" section, distinct from country rules.
+In "iw dev info", show the "txpower" field as "N/A" and omit the "Power mode"
+field if nl80211 doesn't fill the NL80211_ATTR_WIPHY_TX_POWER_LEVEL attribute.
+
+Sample output for "iw reg get"
+Non-Country rules:
+        (2402 - 2494 @ 40), (N/A, N/A), (N/A), (PSD: N/A), NO-IR
+        (5170 - 5930 @ 320), (N/A, N/A), (N/A), (PSD: N/A), NO-IR
+        (5925 - 7125 @ 320), (N/A, N/A), (N/A), (PSD: N/A), NO-IR
+Sample output for "iw dev info"
+phy#1
+        Interface phy-scan-00-0
+                ifindex 20
+                wdev 0x100000003
+                addr 00:03:7f:12:c9:b7
+                ssid test_ap
+                type AP
+                channel 12 (2467 MHz), width: 20 MHz, center1: 2467 MHz
+                txpower N/A
+
+Feature: REGULATORY
+Patch-dependency: None
+
+Change-Id: I08c0e8213531cd38ce3c43b54a9f26a7c42c65b8
+Signed-off-by: Ruiyi Zhang <ruiyi@qti.qualcomm.com>
+---
+ interface.c |  8 ++++++--
+ reg.c       | 33 ++++++++++++++++++++++++---------
+ 2 files changed, 30 insertions(+), 11 deletions(-)
+
+diff --git a/interface.c b/interface.c
+index 3e35ff7..10f7e17 100644
+--- a/interface.c
++++ b/interface.c
+@@ -414,6 +414,8 @@ static void print_channel_txpower(struct nlattr *tb_msg[], const char *space)
+ 		int32_t txp = nla_get_u32(tb_msg[NL80211_ATTR_WIPHY_TX_POWER_LEVEL]);
+ 		printf("\t\t%stxpower %d.%.2d dBm\n", space,
+ 		       txp / 100, txp % 100);
++	} else if (tb_msg[NL80211_ATTR_WIPHY_FREQ]) {
++		printf("\t\t%stxpower N/A\n", space);
+ 	}
+ 
+ }
+@@ -495,7 +497,8 @@ static int print_iface_handler(struct nl_msg *msg, void *arg)
+ 				}
+ 				print_channel_txpower(link, "  ");
+ 
+-				if (link[NL80211_ATTR_6G_REG_POWER_MODE]) {
++				if (link[NL80211_ATTR_6G_REG_POWER_MODE] &&
++				    link[NL80211_ATTR_WIPHY_TX_POWER_LEVEL]) {
+ 					__u8 mode = nla_get_u8(link[NL80211_ATTR_6G_REG_POWER_MODE]);
+ 
+ 					printf("%s\t  Power mode: %d (%s)\n", indent,
+@@ -506,7 +509,8 @@ static int print_iface_handler(struct nl_msg *msg, void *arg)
+ 	} else {
+ 		print_channel_txpower(tb_msg, "");
+ 
+-		if (tb_msg[NL80211_ATTR_6G_REG_POWER_MODE]) {
++		if (tb_msg[NL80211_ATTR_6G_REG_POWER_MODE] &&
++		    tb_msg[NL80211_ATTR_WIPHY_TX_POWER_LEVEL]) {
+ 			__u8 mode = nla_get_u8(tb_msg[NL80211_ATTR_6G_REG_POWER_MODE]);
+ 
+ 			printf("%s\tPower mode: %d (%s)\n", indent,
+diff --git a/reg.c b/reg.c
+index 67eee9a..afffb73 100644
+--- a/reg.c
++++ b/reg.c
+@@ -145,6 +145,7 @@ static int print_reg_handler(struct nl_msg *msg, void *arg)
+ 	char *alpha2;
+ 	struct nlattr *nl_rule;
+ 	int rem_rule;
++	bool is_hdr_printed = false;
+ 	enum nl80211_dfs_regions dfs_domain;
+ 	static struct nla_policy reg_rule_policy[NL80211_REG_RULE_ATTR_MAX + 1] = {
+ 		[NL80211_ATTR_REG_RULE_FLAGS]		= { .type = NLA_U32 },
+@@ -200,16 +201,25 @@ static int print_reg_handler(struct nl_msg *msg, void *arg)
+ 		max_ant_gain_mbi = nla_get_u32(tb_rule[NL80211_ATTR_POWER_RULE_MAX_ANT_GAIN]);
+ 		max_eirp_mbm = nla_get_u32(tb_rule[NL80211_ATTR_POWER_RULE_MAX_EIRP]);
+ 
++		bool is_non_country = tb_rule[NL80211_ATTR_REG_POWER_MODE] &&
++		    nla_get_u8(tb_rule[NL80211_ATTR_REG_POWER_MODE]) == NL80211_REG_NUM_POWER_MODES;
++		if (is_non_country && !is_hdr_printed) {
++			printf("Non-Country rules:\n");
++			is_hdr_printed = true;
++		}
+ 
+ 		printf("\t(%d - %d @ %d), (",
+ 			KHZ_TO_MHZ(start_freq_khz), KHZ_TO_MHZ(end_freq_khz), KHZ_TO_MHZ(max_bw_khz));
+ 
+-		if (MBI_TO_DBI(max_ant_gain_mbi))
+-			printf("%d", MBI_TO_DBI(max_ant_gain_mbi));
+-		else
+-			printf("N/A");
+-
+-		printf(", %d)", MBM_TO_DBM(max_eirp_mbm));
++		if (is_non_country) {
++			printf("N/A, N/A)");
++		} else {
++			if (MBI_TO_DBI(max_ant_gain_mbi))
++				printf("%d", MBI_TO_DBI(max_ant_gain_mbi));
++			else
++				printf("N/A");
++			printf(", %d)", MBM_TO_DBM(max_eirp_mbm));
++		}
+ 
+ 		if ((flags & NL80211_RRF_DFS) && tb_rule[NL80211_ATTR_DFS_CAC_TIME])
+ 			printf(", (%u ms)", nla_get_u32(tb_rule[NL80211_ATTR_DFS_CAC_TIME]));
+@@ -224,11 +234,16 @@ static int print_reg_handler(struct nl_msg *msg, void *arg)
+ 		/* If reg rule is for 6 GHz, display power mode */
+ 		if (start_freq_khz >= 5925000 && end_freq_khz <= 7125000 && tb_rule[NL80211_ATTR_REG_POWER_MODE]) {
+ 			reg_6ghz_power_mode = nla_get_u8(tb_rule[NL80211_ATTR_REG_POWER_MODE]);
+-			printf(", (%s)", reg_6ghz_mode_to_str(reg_6ghz_power_mode));
++			if (!is_non_country)
++				printf(", (%s)", reg_6ghz_mode_to_str(reg_6ghz_power_mode));
+ 		}
+ 
+-		if (flags && NL80211_RRF_PSD && tb_rule[NL80211_ATTR_POWER_RULE_PSD])
+-			printf(", (PSD: %d dBm)", (__s8)nla_get_u8(tb_rule[NL80211_ATTR_POWER_RULE_PSD]));
++		if (flags & NL80211_RRF_PSD) {
++			if (is_non_country)
++				printf(", (PSD: N/A)");
++			else if (tb_rule[NL80211_ATTR_POWER_RULE_PSD])
++				printf(", (PSD: %d dBm)", (__s8)nla_get_u8(tb_rule[NL80211_ATTR_POWER_RULE_PSD]));
++		}
+ 
+ 		/* Sync this output format to match that of dbparse.py from wireless-regdb.git */
+ 		PARSE_FLAG(NL80211_RRF_NO_OFDM, "NO-OFDM");
+-- 
+2.43.0
+
