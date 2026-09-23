@@ -1,0 +1,104 @@
+From 40b0d8eb4121fb040d4901aa95489132794a6a98 Mon Sep 17 00:00:00 2001
+From: Pradeep Palanisamy <pradp@qti.qualcomm.com>
+Date: Fri, 25 Sep 2026 12:10:38 +0530
+Subject: [PATCH] UPSTREAM:iw:nl80211: Add missing extended feature support
+ enums
+
+Include missing nl80211 extended feature enums in nl80211.h
+to align with the latest backport version, and expose
+the corresponding feature capabilities in iw phy output
+
+Signed-off-by: Pradeep Palanisamy <pradp@qti.qualcomm.com>
+---
+ info.c    | 11 +++++++++++
+ nl80211.h | 45 +++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 56 insertions(+)
+
+diff --git a/info.c b/info.c
+index 79eb077..ecc77da 100644
+--- a/info.c
++++ b/info.c
+@@ -179,6 +179,17 @@ static void ext_feat_print(enum nl80211_ext_feature_index idx)
+ 	ext_feat_case(BEACON_RATE_EHT, "BEACON_RATE_EHT");
+ 	ext_feat_case(DEVICE_BW,"DEVICE_BW");
+ 	ext_feat_case(MLD_LINK_REMOVAL_OFFLOAD,"MLD_LINK_REMOVAL_OFFLOAD");
++	ext_feat_case(ERP,"ERP");
++	ext_feat_case(TARGET_AND_HOST_AFC_SUPPORT,"AFC");
++	ext_feat_case(RETAIL_AFC_SUPPORT,"retail AFC");
++	ext_feat_case(BEACON_ADVERTISED_TTLM_OFFLOAD,"beacon TTLM advertisement offload");
++	ext_feat_case(CONTROL_FRAME_PROTECTION,"control frame protection");
++	ext_feat_case(CIP_PADDING_SUPPORT,"CIP padding");
++	ext_feat_case(SMD_SUPPORT_AP, "SMD AP support");
++	ext_feat_case(SMD_SUPPORT_DL_PKT_FRWRD, "SMD STA DL data forwarding support");
++	ext_feat_case(EPPKE,"EPPKE");
++	ext_feat_case(ASSOC_FRAME_ENCRYPTION,"(Re)Association request and response frame encryption");
++	ext_feat_case(PARALLEL_HW_SCAN,"parallel HW scan");
+ 	}
+ }
+ 
+diff --git a/nl80211.h b/nl80211.h
+index d120444..c535142 100644
+--- a/nl80211.h
++++ b/nl80211.h
+@@ -7301,6 +7301,35 @@ enum nl80211_feature_flags {
+  * @NL80211_EXT_FEATURE_MLD_LINK_REMOVAL_OFFLOAD: Driver/device which supports
+  *	ML reconfig link removal offload.
+  *
++ * @NL80211_EXT_FEATURE_ERP: Driver supports ErP low power mode.
++ *
++ * @NL80211_EXT_FEATURE_TARGET_AND_HOST_AFC_SUPPORT: Both the host and the
++ *       target supports AFC (Automatic Frequency Control) feature.
++ *
++ * @NL80211_EXT_FEATURE_RETAIL_AFC_SUPPORT: The device supports retail AFC
++ *       mode where channel selection after AFC response will be done
++ *       by the application layers.
++ *
++ * @NL80211_EXT_FEATURE_BEACON_ADVERTISED_TTLM_OFFLOAD: Driver supports offload
++ *	of advertisement of TTLM in beacon
++ *
++ * @NL80211_EXT_FEATURE_CONTROL_FRAME_PROTECTION: The driver supports control
++ *	protection and can receive key configuration for CIGTK using
++ *	key indexes 0 and 1.
++ *
++ * @NL80211_EXT_FEATURE_CIP_PADDING_SUPPORT: The driver supports cip padding
++ *	capabalities.
++ *
++ * @NL80211_EXT_FEATURE_CIP_PADDING_SUPPORT: The driver supports inclusion of CIP padding
++ * delay support.
++ *
++ * @NL80211_EXT_FEATURE_EPPKE: Driver supports Enhanced Privacy Protection
++ *	Key Exchange (EPPKE) with user space SME (NL80211_CMD_AUTHENTICATE)
++ *	in non-AP STA mode.
++ *
++ * @NL80211_EXT_FEATURE_ASSOC_FRAME_ENCRYPTION: Driver supports (Re)Association
++ *	Request/Response frame encryption.
++ *
+  * @NUM_NL80211_EXT_FEATURES: number of extended features.
+  * @MAX_NL80211_EXT_FEATURES: highest extended feature index.
+  */
+@@ -7381,6 +7410,22 @@ enum nl80211_ext_feature_index {
+ 	NL80211_EXT_FEATURE_BEACON_RATE_EHT,
+ 	NL80211_EXT_FEATURE_DEVICE_BW,
+ 	NL80211_EXT_FEATURE_MLD_LINK_REMOVAL_OFFLOAD,
++	NL80211_EXT_FEATURE_ERP,
++	NL80211_EXT_FEATURE_TARGET_AND_HOST_AFC_SUPPORT,
++	NL80211_EXT_FEATURE_RETAIL_AFC_SUPPORT,
++	NL80211_EXT_FEATURE_BEACON_ADVERTISED_TTLM_OFFLOAD,
++	NL80211_EXT_FEATURE_CONTROL_FRAME_PROTECTION,
++	NL80211_EXT_FEATURE_CIP_PADDING_SUPPORT,
++	NL80211_EXT_FEATURE_SMD_SUPPORT_AP,
++	NL80211_EXT_FEATURE_SMD_SUPPORT_DL_PKT_FRWRD,
++	NL80211_EXT_FEATURE_EPPKE,
++	NL80211_EXT_FEATURE_ASSOC_FRAME_ENCRYPTION,
++
++	/* Parallel hardware scan: driver supports concurrent hw_scan contexts
++	 * on different radios simultaneously.  Enabled via the
++	 * "parallel_hw_scan" INI key in global.ini.
++	 */
++	NL80211_EXT_FEATURE_PARALLEL_HW_SCAN,
+ 
+ 	/* add new features before the definition below */
+ 	NUM_NL80211_EXT_FEATURES,
+-- 
+2.34.1
+
