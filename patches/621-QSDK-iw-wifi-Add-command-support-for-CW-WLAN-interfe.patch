@@ -103,9 +103,9 @@ Signed-off-by: Amit Pandit <quic_pamit@quicinc.com>
 +	NL80211_CMD_VENDOR, 0, CIB_NETDEV, handle_dcs_enable, ".");
 --- a/interface.c
 +++ b/interface.c
-@@ -1274,4 +1274,54 @@ static int handle_interface_ap_ps (struc
- 	COMMAND(set, ap_ps, "[-l] <link id> <Enable[1]/Disable[0]>",
- 		NL80211_CMD_UPDATE_AP, 0, CIB_NETDEV, handle_interface_ap_ps, NULL);
+@@ -1273,6 +1273,58 @@ static int handle_interface_ap_ps (struc
+ COMMAND(set, ap_ps, "[-l] <link id> <Enable[1]/Disable[0]>",
+ 	NL80211_CMD_UPDATE_AP, 0, CIB_NETDEV, handle_interface_ap_ps, NULL);
  
 +static int handle_set_intf_detect(struct nl80211_state *state,
 +				  struct nl_msg *msg,
@@ -115,7 +115,7 @@ Signed-off-by: Amit Pandit <quic_pamit@quicinc.com>
 +	char *end;
 +	uint8_t intf_bitmap = 0;
 +	int i = 0;
- 
++
 +	if (argc == 3) {
 +		if (!strcmp(argv[0], "-l")) {
 +			unsigned int link_id;
@@ -158,9 +158,13 @@ Signed-off-by: Amit Pandit <quic_pamit@quicinc.com>
 +	NL80211_CMD_UPDATE_AP, 0, CIB_PHY, handle_set_intf_detect, NULL);
 +COMMAND(set, intf_detect, "[-l] <link id> <Disable[0]/Enable CW[1]>",
 +	NL80211_CMD_UPDATE_AP, 0, CIB_NETDEV, handle_set_intf_detect, NULL);
++
+ static int handle_set_epcs(struct nl80211_state *state,
+ 			   struct nl_msg *msg,
+ 			   int argc, char **argv,
 --- a/iw.h
 +++ b/iw.h
-@@ -72,6 +72,7 @@ enum id_input {
+@@ -79,6 +79,7 @@ enum id_input {
  enum qca_nl80211_vendor_subcmds {
  	QCA_NL80211_VENDOR_SUBCMD_SDWF_PHY_OPS = 235,
  	QCA_NL80211_VENDOR_SUBCMD_SDWF_DEV_OPS = 236,
@@ -168,7 +172,7 @@ Signed-off-by: Amit Pandit <quic_pamit@quicinc.com>
  	QCA_NL80211_VENDOR_SUBCMD_TELEMETRY_GETSTATS = 334,
  };
  /* Attributes for data used by
-@@ -268,6 +269,16 @@ enum qca_wlan_vendor_sdwf_sla_breach_typ
+@@ -275,6 +276,16 @@ enum qca_wlan_vendor_sdwf_sla_breach_typ
  	QCA_WLAN_VENDOR_SDWF_SLA_BREACH_PARAM_TYPE_MAX,
  };
  

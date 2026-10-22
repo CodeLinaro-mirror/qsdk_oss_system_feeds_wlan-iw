@@ -23,12 +23,10 @@ Signed-off-by: Amith A <amitajit@qti.qualcomm.com>
 
 --- a/nl80211.h
 +++ b/nl80211.h
-@@ -4496,6 +4496,13 @@ enum nl80211_wmm_rule {
-  *	otherwise completely disabled.
-  * @NL80211_FREQUENCY_ATTR_ALLOW_6GHZ_VLP_AP: This channel can be used for a
+@@ -4588,6 +4588,11 @@ enum nl80211_wmm_rule {
   *	very low power (VLP) AP, despite being NO_IR.
-+ * @NL80211_FREQUENCY_ATTR_ALLOW_20MHZ_ACTIVITY: This channel can be acitve in
-+ *     20 MHz bandwidth, despite being NO_IR.
+  * @NL80211_FREQUENCY_ATTR_ALLOW_20MHZ_ACTIVITY: This channel can be active in
+  *	20 MHz bandwidth, despite being NO_IR.
 + * @NL80211_FREQUENCY_ATTR_6GHZ_SUPP_PWR_MODES: Denotes the power modes
 + *	supported by the channel. If 0th bit is set, it indicates that LPI power
 + *	mode is supported. If 1st bit is set, SP power mode is supported and if
@@ -37,24 +35,16 @@ Signed-off-by: Amith A <amitajit@qti.qualcomm.com>
   * @NL80211_FREQUENCY_ATTR_MAX: highest frequency attribute number
   *	currently defined
   * @__NL80211_FREQUENCY_ATTR_AFTER_LAST: internal use
-@@ -4540,12 +4547,16 @@ enum nl80211_frequency_attr {
- 	NL80211_FREQUENCY_ATTR_NO_6GHZ_AFC_CLIENT,
+@@ -4633,6 +4638,8 @@ enum nl80211_frequency_attr {
  	NL80211_FREQUENCY_ATTR_CAN_MONITOR,
  	NL80211_FREQUENCY_ATTR_ALLOW_6GHZ_VLP_AP,
-+	NL80211_FREQUENCY_ATTR_ALLOW_20MHZ_ACTIVITY,
+ 	NL80211_FREQUENCY_ATTR_ALLOW_20MHZ_ACTIVITY,
 +	NL80211_FREQUENCY_ATTR_6GHZ_SUPP_PWR_MODES,
 +	NL80211_FREQUENCY_ATTR_6GHZ_TXPOWERS,
  
  	/* keep last */
  	__NL80211_FREQUENCY_ATTR_AFTER_LAST,
- 	NL80211_FREQUENCY_ATTR_MAX = __NL80211_FREQUENCY_ATTR_AFTER_LAST - 1
- };
- 
-+
- #define NL80211_FREQUENCY_ATTR_MAX_TX_POWER NL80211_FREQUENCY_ATTR_MAX_TX_POWER
- #define NL80211_FREQUENCY_ATTR_PASSIVE_SCAN	NL80211_FREQUENCY_ATTR_NO_IR
- #define NL80211_FREQUENCY_ATTR_NO_IBSS		NL80211_FREQUENCY_ATTR_NO_IR
-@@ -8587,4 +8598,26 @@ enum nl80211_interference_type {
+@@ -8772,4 +8779,26 @@ enum nl80211_interference_type {
  	NL80211_INTERFERENCE_TYPE_LAST,
  	NL80211_INTERFERENCE_TYPE_MAX = NL80211_INTERFERENCE_TYPE_LAST - 1,
  };

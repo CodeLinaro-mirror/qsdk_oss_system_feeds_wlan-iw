@@ -42,7 +42,7 @@ index 5b23b4e..25eda6d 100644
   * @NUM_NL80211_ATTR: total number of nl80211_attrs available
   * @NL80211_ATTR_MAX: highest attribute number currently defined
   * @__NL80211_ATTR_AFTER_LAST: internal use
-@@ -3660,6 +3673,12 @@ enum nl80211_attrs {
+@@ -3735,7 +3748,12 @@ enum nl80211_attrs {
  	NL80211_ATTR_HE_MUEDCA_MODE,
  
  	NL80211_ATTR_LOW_POWER_20MHZ,
@@ -50,9 +50,9 @@ index 5b23b4e..25eda6d 100644
 +	NL80211_ATTR_BEACON_TX_SYNC_SUPPORT,
 +
 +	NL80211_ATTR_MAX_CH_SWITCH_TIME,
-+
 +	NL80211_ATTR_STA_DFS_EN,
- 	/* add attributes here, update the policy in nl80211.c */
+ 	NL80211_ATTR_SMD_ENABLED,
+ 	NL80211_ATTR_SMD_PTK_MODE,
  
  	__NL80211_ATTR_AFTER_LAST,
 diff --git a/phy.c b/phy.c
@@ -139,4 +139,3 @@ index d2c5470..378bdad 100644
  			       int argc, char **argv,
 -- 
 2.34.1
-

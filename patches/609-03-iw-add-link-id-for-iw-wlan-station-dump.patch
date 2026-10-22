@@ -39,15 +39,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
 
 --- a/station.c
 +++ b/station.c
-@@ -307,6 +307,7 @@ static int print_sta_handler(struct nl_m
- 	struct nlattr *tb[NL80211_ATTR_MAX + 1];
- 	struct genlmsghdr *gnlh = nlmsg_data(nlmsg_hdr(msg));
- 	struct nlattr *sinfo[NL80211_STA_INFO_MAX + 1];
-+	struct nlattr *attrs, *link[NL80211_ATTR_MAX + 1];
- 	char mac_addr[20], state_name[10], dev[20];
- 	struct nl80211_sta_flag_update *sta_flags;
- 	static struct nla_policy stats_policy[NL80211_STA_INFO_MAX + 1] = {
-@@ -376,7 +377,24 @@ static int print_sta_handler(struct nl_m
+@@ -526,7 +526,24 @@ static int print_sta_handler(struct nl_m
  
  	mac_addr_n2a(mac_addr, nla_data(tb[NL80211_ATTR_MAC]));
  	if_indextoname(nla_get_u32(tb[NL80211_ATTR_IFINDEX]), dev);
@@ -71,8 +63,8 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
 +		printf("Station %s (on %s)", mac_addr, dev);
 +	}
  
- 	if (sinfo[NL80211_STA_INFO_INACTIVE_TIME])
- 		printf("\n\tinactive time:\t%u ms",
+ 	if (sinfo[NL80211_STA_INFO_LLID])
+ 		printf("\n\tmesh llid:\t%d",
 --- a/iw.h
 +++ b/iw.h
 @@ -41,6 +41,7 @@ enum nlmsgerr_attrs {
@@ -81,5 +73,5 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  #define VHT_MUMIMO_GROUP_LEN 24
 +#define MLD_MAX_LINK_BUF_SIZE 100
  #define MAX_MLD_LINK 15
-
+ 
  /* libnl 1.x compatibility code */

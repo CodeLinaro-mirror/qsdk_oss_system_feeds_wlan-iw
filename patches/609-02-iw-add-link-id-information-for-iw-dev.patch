@@ -115,7 +115,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  
  	if (tb_msg[NL80211_ATTR_TXQ_STATS]) {
  		char buf[150];
-@@ -468,30 +455,22 @@ static int print_iface_handler(struct nl
+@@ -468,35 +455,22 @@ static int print_iface_handler(struct nl
  	}
  
  	if (tb_msg[NL80211_ATTR_MLO_LINKS]) {
@@ -140,6 +140,11 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
 -			if (tb[NL80211_ATTR_WIPHY_FREQ]) {
 -				printf("\n%s\t   ", indent);
 -				print_channel(tb);
+-			}
+-			if (tb[NL80211_ATTR_WIPHY_TX_POWER_LEVEL]) {
+-				int32_t txp = nla_get_u32(tb[NL80211_ATTR_WIPHY_TX_POWER_LEVEL]);
+-
+-				printf("\n%s\t   txpower %d.%.2d dBm", indent, txp / 100, txp % 100);
 +		int ret = 0;
 +		nla_for_each_nested(attrs, tb_msg[NL80211_ATTR_MLO_LINKS], ret) {
 +			nla_parse_nested(link, NL80211_ATTR_MAX, attrs, NULL);

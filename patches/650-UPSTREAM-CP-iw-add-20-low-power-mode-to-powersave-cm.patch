@@ -24,13 +24,14 @@ diff --git a/nl80211.h b/nl80211.h
 index f36d075..b748be1 100644
 --- a/nl80211.h
 +++ b/nl80211.h
-@@ -3658,6 +3658,8 @@ enum nl80211_attrs {
+@@ -3722,5 +3722,7 @@ enum nl80211_attrs {
  	NL80211_ATTR_DPS_ASSIST,
  
  	NL80211_ATTR_HE_MUEDCA_MODE,
 +
 +	NL80211_ATTR_LOW_POWER_20MHZ,
- 	/* add attributes here, update the policy in nl80211.c */
+ 	NL80211_ATTR_SMD_ENABLED,
+ 	NL80211_ATTR_SMD_PTK_MODE,
  
  	__NL80211_ATTR_AFTER_LAST,
 diff --git a/powersave.c b/powersave.c
@@ -130,4 +131,3 @@ index aec68fa..3798cd0 100644
 +	      select_powersave_cmd, powersave_cmd_low_pwr_20mhz);
 -- 
 2.34.1
-

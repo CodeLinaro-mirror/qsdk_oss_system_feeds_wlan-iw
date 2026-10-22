@@ -37,15 +37,15 @@ Index: iw-6.9/nl80211.h
   * @NL80211_CMD_MAX: highest used command number
   * @__NL80211_CMD_AFTER_LAST: internal use
   */
-@@ -1634,6 +1636,8 @@ enum nl80211_commands {
- 	NL80211_CMD_LINK_REMOVAL_STARTED,
+@@ -1651,7 +1651,8 @@ enum nl80211_commands {
+	NL80211_CMD_LINK_REMOVAL_STARTED,
  
- 	NL80211_CMD_LINK_REMOVAL_COMPLETED,
-+
+	NL80211_CMD_LINK_REMOVAL_COMPLETED,
+ 
 +	NL80211_CMD_AP_POWER_SAVE,
- 	/* add new commands above here */
+	NL80211_CMD_TRIGGER_SMD_DISCOVERY,
  
- 	/* used to define NL80211_CMD_MAX below */
+	NL80211_CMD_UHR_MODE_UPDATE,
 @@ -2997,6 +3001,15 @@ enum nl80211_commands {
   * @NL80211_ATTR_6GHZ_DEVICE_DEPLOYMENT_TYPE: Attribute that denotes the 6 GHz
   *	device deployment type.
@@ -62,17 +62,15 @@ Index: iw-6.9/nl80211.h
   * @NUM_NL80211_ATTR: total number of nl80211_attrs available
   * @NL80211_ATTR_MAX: highest attribute number currently defined
   * @__NL80211_ATTR_AFTER_LAST: internal use
-@@ -3596,6 +3609,10 @@ enum nl80211_attrs {
- 	NL80211_ATTR_QOS_MGMT,
+@@ -3673,5 +3673,8 @@ enum nl80211_attrs {
+	NL80211_ATTR_QOS_MGMT,
+	NL80211_ATTR_6GHZ_DEVICE_DEPLOYMENT_TYPE,
  
- 	NL80211_ATTR_6GHZ_DEVICE_DEPLOYMENT_TYPE,
-+
 +	NL80211_ATTR_PCIE,
 +	NL80211_ATTR_DCVS,
 +	NL80211_ATTR_DPS_ASSIST,
- 	/* add attributes here, update the policy in nl80211.c */
- 
- 	__NL80211_ATTR_AFTER_LAST,
+	NL80211_ATTR_SMD_ENABLED,
+	NL80211_ATTR_SMD_PTK_MODE,
 @@ -8664,4 +8681,54 @@ enum nl80211_6ghz_txpower_attr {
  		__NL80211_6GHZ_TXPOWER_ATTR_AFTER_LAST - 1
  };

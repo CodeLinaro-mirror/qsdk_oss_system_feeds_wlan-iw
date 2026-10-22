@@ -13,7 +13,7 @@ Changes are made to support following CLIs:
 
 --- a/phy.c
 +++ b/phy.c
-@@ -307,15 +307,37 @@ static int handle_cac_trigger(struct nl8
+@@ -298,15 +298,37 @@ static int handle_cac_trigger(struct nl8
  			    enum id_input id)
  {
  	struct chandef chandef;
@@ -56,7 +56,7 @@ Changes are made to support following CLIs:
  	} else {
  		return 1;
  	}
-@@ -324,6 +346,10 @@ static int handle_cac_trigger(struct nl8
+@@ -315,6 +337,10 @@ static int handle_cac_trigger(struct nl8
  		return res;
  
  	return put_chandef(msg, &chandef);
@@ -67,20 +67,18 @@ Changes are made to support following CLIs:
  }
  
  static int handle_cac_background(struct nl80211_state *state,
-@@ -409,9 +435,9 @@ TOPLEVEL(cac, "channel <channel> [6G] [N
- 	      "freq <control freq> [5|10|20|40|80|80+80|160] [<center1_freq> [<center2_freq>]]",
+@@ -399,7 +425,8 @@ TOPLEVEL(cac, PARSE_CHAN_ARGS("channel "
+ 	       PARSE_FREQ_ARGS("freq ", ""),
  	 0, 0, CIB_NETDEV, handle_cac, NULL);
  COMMAND(cac, trigger,
--	"channel <channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz]\n"
--	"freq <frequency> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz]\n"
--	"freq <frequency> [5|10|20|40|80|80+80|160] [<center1_freq> [<center2_freq>]]",
-+	"[-l] <link id> channel <channel> [6G] [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz] [bgcac]\n"
-+	"freq <frequency> [NOHT|HT20|HT40+|HT40-|5MHz|10MHz|80MHz] [bgcac]\n"
+-	PARSE_CHAN_ARGS("channel ") "\n"
+-	PARSE_FREQ_ARGS("freq ", ""),
++	"[-l] <link id> channel <channel> [6G] [NOHT|HT20|HT40|HT40+|HT40-|5MHz|10MHz|80MHz] [bgcac]\n"
++	"freq <frequency> [NOHT|HT20|HT40|HT40+|HT40-|5MHz|10MHz|80MHz] [bgcac]\n"
 +	"freq <frequency> [5|10|20|40|80|80+80|160] [<center1_freq> [<center2_freq>]] [bgcac]",
  	NL80211_CMD_RADAR_DETECT, 0, CIB_NETDEV, handle_cac_trigger,
  	"Start or trigger a channel availability check (CAC) looking to look for\n"
- 	"radars on the given channel.");
-@@ -926,3 +952,40 @@ static int handle_antenna_gain(struct nl
+@@ -934,3 +960,40 @@ static int handle_antenna_gain(struct nl
  COMMAND(set, antenna_gain, "<antenna gain in dBm>",
  	NL80211_CMD_SET_WIPHY, 0, CIB_PHY, handle_antenna_gain,
  	"Specify antenna gain.");
