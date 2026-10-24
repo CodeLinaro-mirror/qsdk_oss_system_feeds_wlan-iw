@@ -1,0 +1,50 @@
+From 22943a887274468338d84a77da568bf1c8a4d64b Mon Sep 17 00:00:00 2001
+From: Harshitha Prem <hprem@qti.qualcomm.com>
+Date: Mon, 12 Oct 2026 13:07:01 +0530
+Subject: [PATCH] UPSTREAM:PROTOCOL: iw: update UHR MAC capabilities to
+IEEE802.11 P/D2.1
+
+Update the UHR MAC capabilities as per IEEE802.11 P/D2.1.
+
+Patch-dependency: 640-UPSTREM-PROTOCOL-iw-Add-support-to-parse-UHR-Capabil.patch
+
+Signed-off-by: Harshitha Prem <hprem@qti.qualcomm.com>
+---
+ util.c | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/util.c b/util.c
+index a48fc45..989c523 100644
+--- a/util.c
++++ b/util.c
+@@ -1912,7 +1912,7 @@ static void __print_uhr_capa(int band,
+ 
+ 	PRINT_UHR_MAC_CAP(0, "DPS Supported");
+ 	PRINT_UHR_MAC_CAP(1, "DPS Assisting Supported");
+-	PRINT_UHR_MAC_CAP(2, "DPS AP Static HCM Support");
++	PRINT_UHR_MAC_CAP(2, "DPS Static HCM Support");
+ 	PRINT_UHR_MAC_CAP(4, "NPCA Supported");
+ 	PRINT_UHR_MAC_CAP(5, "Enhanced BSR Supported");
+ 	PRINT_UHR_MAC_CAP(6, "Additional Mapped TID Supported");
+@@ -1931,7 +1931,7 @@ static void __print_uhr_capa(int band,
+ 	PRINT_UHR_MAC_CAP(19, "TRS Supported");
+ 	PRINT_UHR_MAC_CAP(20, "TXSPG Supported");
+ 	PRINT_UHR_MAC_CAP(21, "TXOP return in TXSPG Supported");
+-	PRINT_UHR_MAC_CAP_MASK(22, 0xf, "UHR oper mode param update timeout");
++	PRINT_UHR_MAC_CAP_MASK(22, 0xf, "UHR oper mode and param update timeout");
+ 	PRINT_UHR_MAC_CAP_MASK(26, 0x1f, "Param update adv notify interval");
+ 	PRINT_UHR_MAC_CAP_MASK(31, 0x1f, "Update ind in TIM interval");
+ 	PRINT_UHR_MAC_CAP(36, "Bounded ESS");
+@@ -1939,6 +1939,9 @@ static void __print_uhr_capa(int band,
+ 	PRINT_UHR_MAC_CAP(38, "Co-BF Supported");
+ 	PRINT_UHR_MAC_CAP(39, "Co-SR Supported");
+ 	PRINT_UHR_MAC_CAP(40, "MAPC Enhanced Measurement Supported");
++	PRINT_UHR_MAC_CAP(41, "HG RTWT Supported");
++	PRINT_UHR_MAC_CAP(42, "Extended Channel Usage Supported");
++	PRINT_UHR_MAC_CAP_MASK(43, 0x7, "Post Update Notification Interval");
+ 
+ 	printf("%s\t\tUHR PHY Capabilities: (0x", pre);
+ 	for (i = 0; i < 5; i++)
+-- 
+2.34.1
+
