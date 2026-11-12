@@ -159,7 +159,7 @@ index 9b80396..63951c7 100644
 +#define DESCR DESCR_LEGACY " [ht-mcs-<2.4|5> <MCS index>*] [vht-mcs-<2.4|5>  [he-mcs-<2.4|5|6> <NSS:MCSx,MCSy... | NSS:MCSx-MCSy>*] [sgi-2.4|lgi-2.4] [sgi-5|lgi-5] [he-ul-mcs-<2.4|5> <NSS:MCS>] [eht-mcs-<2.4|5|6> <NSS:MCSx,MCSy... | NSS:MCSx-MCSy>*] [eht-gi-<2.4|5|6> <0.8|1.6|3.2>] [eht-ltf-<2.4|5|6> <1|2|4>] [uhr-mcs-<2.4|5|6> <NSS:MCSx,MCSy...[:UEQM_Px,UEQM_Py...|:UEQM_Px-UEQM_Py] | NSS:MCSx-MCSy[:UEQM_Px,UEQM_Py...|:UEQM_Px-UEQM_Py]>*] [uhr-gi-<2.4|5|6> <0.8|1.6|3.2>] [uhr-ltf-<2.4|5|6> <1|2|4>] [uhr-elr-<2.4|5|6> on|off] [2xldpc-<2.4|5|6> on|off]"
  
 -COMMAND(set, bitrates, "[legacy-<2.4|5> <legacy rate in Mbps>*] [ht-mcs-<2.4|5> <MCS index>*] [vht-mcs-<2.4|5> [he-mcs-<2.4|5|6> <NSS:MCSx,MCSy... | NSS:MCSx-MCSy>*] [sgi-2.4|lgi-2.4] [sgi-5|lgi-5] [he-gi-<2.4|5|6> <0.8|1.6|3.2>] [he-ltf-<2.4|5|6> <1|2|4>] [he-ul-mcs-<2.4|5> <NSS:MCS>] [eht-mcs-<2.4|5|6> <NSS:MCSx,MCSy... | NSS:MCSx-MCSy>*] [eht-gi-<2.4|5|6> <0.8|1.6|3.2>] [eht-ltf-<2.4|5|6> <1|2|4>] [uhr-mcs-<2.4|5|6> <NSS:MCSx[:UEQMPx],MCSy[:UEQMPy]... | NSS:MCSx-MCSy[:UEQMP]>*] [uhr-gi-<2.4|5|6> <0.8|1.6|3.2>] [uhr-ltf-<2.4|5|6> <1|2|4>] [uhr-elr-<2.4|5|6> on|off]",
-+COMMAND(set, bitrates, "[legacy-<2.4|5> <legacy rate in Mbps>*] [ht-mcs-<2.4|5> <MCS index>*] [vht-mcs-<2.4|5> [he-mcs-<2.4|5|6> <NSS:MCSx,MCSy... | NSS:MCSx-MCSy>*] [sgi-2.4|lgi-2.4] [sgi-5|lgi-5] [he-gi-<2.4|5|6> <0.8|1.6|3.2>] [he-ltf-<2.4|5|6> <1|2|4>] [he-ul-mcs-<2.4|5> <NSS:MCS>] [eht-mcs-<2.4|5|6> <NSS:MCSx,MCSy... | NSS:MCSx-MCSy>*] [eht-gi-<2.4|5|6> <0.8|1.6|3.2>] [eht-ltf-<2.4|5|6> <1|2|4>] [uhr-mcs-<2.4|5|6> <NSS:MCSx[:UEQMPx],MCSy[:UEQMPy]... | NSS:MCSx-MCSy[:UEQMP]>*] [uhr-gi-<2.4|5|6> <0.8|1.6|3.2>] [uhr-ltf-<2.4|5|6> <1|2|4>] [uhr-elr-<2.4|5|6> on|off] [2xldpc-<2.4|5|6> on|off]",
++COMMAND(set, bitrates, "[-l] <link id> [legacy-<2.4|5> <legacy rate in Mbps>*] [ht-mcs-<2.4|5> <MCS index>*] [vht-mcs-<2.4|5> [he-mcs-<2.4|5|6> <NSS:MCSx,MCSy... | NSS:MCSx-MCSy>*] [sgi-2.4|lgi-2.4] [sgi-5|lgi-5] [he-gi-<2.4|5|6> <0.8|1.6|3.2>] [he-ltf-<2.4|5|6> <1|2|4>] [he-ul-mcs-<2.4|5> <NSS:MCS>] [eht-mcs-<2.4|5|6> <NSS:MCSx,MCSy... | NSS:MCSx-MCSy>*] [eht-gi-<2.4|5|6> <0.8|1.6|3.2>] [eht-ltf-<2.4|5|6> <1|2|4>] [uhr-mcs-<2.4|5|6> <NSS:MCSx[:UEQMPx],MCSy[:UEQMPy]... | NSS:MCSx-MCSy[:UEQMP]>*] [uhr-gi-<2.4|5|6> <0.8|1.6|3.2>] [uhr-ltf-<2.4|5|6> <1|2|4>] [uhr-elr-<2.4|5|6> on|off] [2xldpc-<2.4|5|6> on|off]",
  	NL80211_CMD_SET_TX_BITRATE_MASK, 0, CIB_NETDEV, handle_bitrates,
  	"Sets up the specified rate masks.\n"
  	"Not passing any arguments would clear the existing mask (if any).");
@@ -194,4 +194,3 @@ index 7b0bdce..5b23b4e 100644
  	__NL80211_TXRATE_AFTER_LAST,
 -- 
 2.34.1
-
