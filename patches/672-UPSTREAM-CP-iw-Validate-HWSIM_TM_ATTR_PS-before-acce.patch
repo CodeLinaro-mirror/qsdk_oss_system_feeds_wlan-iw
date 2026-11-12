@@ -1,0 +1,43 @@
+From 4eb5dbb31f0fb7b41e0c55216da2a4fcb69da1fd Mon Sep 17 00:00:00 2001
+From: Roopni Devanathan <rdevanat@qti.qualcomm.com>
+Date: Thu, 12 Nov 2026 15:25:04 +0530
+Subject: [PATCH] UPSTREAM:CP: iw: Validate HWSIM_TM_ATTR_PS before accessing
+ it
+
+The hwsim setps command registers print_hwsim_ps_handler() to parse the
+kernel response. The handler assumes that HWSIM_TM_ATTR_PS is always
+present and unconditionally calls nla_get_u32() on the parsed attribute.
+When the kernel response does not include HWSIM_TM_ATTR_PS,
+tb[HWSIM_TM_ATTR_PS] remains NULL, causing iw to dereference a NULL
+pointer and crash with a segmentation fault.
+
+To resolve this, add a check for HWSIM_TM_ATTR_PS before accessing it
+and skip processing when the attribute is absent.
+
+Patch-dependency: None
+Patch-work: None
+
+Signed-off-by: Roopni Devanathan <rdevanat@qti.qualcomm.com>
+---
+ hwsim.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/hwsim.c b/hwsim.c
+index 6f82207..10e299c 100644
+--- a/hwsim.c
++++ b/hwsim.c
+@@ -46,6 +46,11 @@ static int print_hwsim_ps_handler(struct nl_msg *msg, void *arg)
+ 	nla_parse(tb, HWSIM_TM_ATTR_MAX, nla_data(attrs[NL80211_ATTR_TESTDATA]),
+ 		  nla_len(attrs[NL80211_ATTR_TESTDATA]), NULL);
+ 
++	if (!tb[HWSIM_TM_ATTR_PS]) {
++		printf("HWSIM_TM_ATTR_PS not found, skipping cmd\n");
++		return NL_SKIP;
++	}
++
+ 	printf("HWSIM PS: %d\n", nla_get_u32(tb[HWSIM_TM_ATTR_PS]));
+ 
+ 	return NL_SKIP;
+-- 
+2.34.1
+
