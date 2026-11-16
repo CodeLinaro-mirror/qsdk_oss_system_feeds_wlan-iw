@@ -1,0 +1,829 @@
+From 4e1a756e1b2d0d5aa58ec3f402d33ca2a5f73ab9 Mon Sep 17 00:00:00 2001
+From: Rajat Soni <rajson@qti.qualcomm.com>
+Date: Fri, 13 Nov 2026 15:10:00 +0530
+Subject: [PATCH] QSDK:CP: iw: add get bitrates command with full state display
+
+Add a readback command to display currently configured bitrate settings:
+
+  iw dev <ifname> get bitrates
+  iw dev <ifname> get bitrates -l <link id>
+
+The output prints all bitrate set-command fields for the relevant
+band and shows each as:
+
+- default: not configured
+- disabled: configured with empty/zero mask
+- configured value: explicit setting
+
+Output is rendered vertically for easier readability.
+
+Sample output:
+iw phy00-mld1 get bitrates
+Link 0 [2.4 GHz]
+  legacy: default
+  ht-mcs: default
+  vht-mcs: default
+  he-mcs: default
+  sgi: default
+  lgi: default
+  he-gi: default
+  he-ltf: default
+  he-ul-mcs: default
+  eht-mcs: default
+  eht-gi: default
+  eht-ltf: default
+  uhr-mcs: default
+  uhr-gi: default
+  uhr-ltf: default
+  uhr-elr: default
+  2xldpc: default
+
+Link 1 [6 GHz]
+  legacy: default
+  ht-mcs: default
+  vht-mcs: default
+  he-mcs: disabled
+  sgi: default
+  lgi: default
+  he-gi: default
+  he-ltf: default
+  he-ul-mcs: default
+  eht-mcs: 1:3,4,5
+  eht-gi: default
+  eht-ltf: default
+  uhr-mcs: default
+  uhr-gi: default
+  uhr-ltf: default
+  uhr-elr: default
+  2xldpc: default
+
+Link 2 [5 GHz]
+  legacy: disabled
+  ht-mcs: disabled
+  vht-mcs: disabled
+  he-mcs: disabled
+  sgi: default
+  lgi: default
+  he-gi: default
+  he-ltf: default
+  he-ul-mcs: default
+  eht-mcs: 1:2
+  eht-gi: 0.8
+  eht-ltf: 1
+  uhr-mcs: default
+  uhr-gi: default
+  uhr-ltf: default
+  uhr-elr: default
+  2xldpc: default
+
+Patch-dependency: I07faf1c1b6bb ("UPSTREAM:PROTOCOL:iw: Add iw set
+bitrate command support for UHR ELR mode")
+Ib9eed1e77a95 ("UPSTREAM:CP:iw Add support for 2xLDPC in set bitrate command")
+
+Patch-work: None
+
+Signed-off-by: Rajat Soni <rajson@qti.qualcomm.com>
+---
+ bitrate.c | 742 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 742 insertions(+)
+
+--- a/bitrate.c
++++ b/bitrate.c
+@@ -1084,3 +1084,737 @@
+ 	NL80211_CMD_SET_TX_BITRATE_MASK, 0, CIB_NETDEV, handle_bitrates,
+ 	"Sets up the specified rate masks.\n"
+ 	"Not passing any arguments would clear the existing mask (if any).");
++
++struct get_bitrates_ctx {
++	bool link_id_set;
++	unsigned int link_id;
++};
++
++static struct get_bitrates_ctx get_bitrates_ctx;
++
++static const char *bitrate_band_name(unsigned int band)
++{
++	switch (band) {
++	case NL80211_BAND_2GHZ:
++		return "2.4 GHz";
++	case NL80211_BAND_5GHZ:
++		return "5 GHz";
++	case NL80211_BAND_6GHZ:
++		return "6 GHz";
++	default:
++		return NULL;
++	}
++}
++
++static int bitrate_band_from_freq(unsigned int freq)
++{
++	if (freq >= 2412 && freq <= 2484)
++		return NL80211_BAND_2GHZ;
++
++	if (freq >= 5925 && freq <= 7125)
++		return NL80211_BAND_6GHZ;
++
++	if (freq >= 5000 && freq <= 5895)
++		return NL80211_BAND_5GHZ;
++
++	return -1;
++}
++
++static void bitrate_print_field_prefix(const char *field)
++{
++	printf("  %s: ", field);
++}
++
++static void bitrate_print_legacy_values(struct nlattr *attr)
++{
++	unsigned int i;
++	const __u8 *rates;
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	if (!nla_len(attr)) {
++		printf("disabled");
++		return;
++	}
++
++	rates = nla_data(attr);
++	for (i = 0; i < (unsigned int)nla_len(attr); i++) {
++		unsigned int rate = rates[i] & 0x7f;
++
++		if (i)
++			printf(",");
++		if (rate & 1)
++			printf("%u.5", rate / 2);
++		else
++			printf("%u", rate / 2);
++	}
++}
++
++static void bitrate_print_ht_values(struct nlattr *attr)
++{
++	unsigned int i;
++	const __u8 *mcs;
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	if (!nla_len(attr)) {
++		printf("disabled");
++		return;
++	}
++
++	mcs = nla_data(attr);
++	for (i = 0; i < (unsigned int)nla_len(attr); i++) {
++		if (i)
++			printf(",");
++		printf("%u", mcs[i]);
++	}
++}
++
++static int bitrate_ltf_value(__u8 ltf)
++{
++	switch (ltf) {
++	case NL80211_RATE_INFO_HE_1XLTF:
++		return 1;
++	case NL80211_RATE_INFO_HE_2XLTF:
++		return 2;
++	case NL80211_RATE_INFO_HE_4XLTF:
++		return 4;
++	default:
++		return 0;
++	}
++}
++
++static const char *bitrate_he_gi_str(__u8 he_gi)
++{
++	switch (he_gi) {
++	case NL80211_RATE_INFO_HE_GI_0_8:
++		return "0.8";
++	case NL80211_RATE_INFO_HE_GI_1_6:
++		return "1.6";
++	case NL80211_RATE_INFO_HE_GI_3_2:
++		return "3.2";
++	default:
++		return NULL;
++	}
++}
++
++static const char *bitrate_eht_gi_str(__u8 eht_gi)
++{
++	switch (eht_gi) {
++	case NL80211_RATE_INFO_EHT_GI_0_8:
++		return "0.8";
++	case NL80211_RATE_INFO_EHT_GI_1_6:
++		return "1.6";
++	case NL80211_RATE_INFO_EHT_GI_3_2:
++		return "3.2";
++	default:
++		return NULL;
++	}
++}
++
++static const char *bitrate_uhr_gi_str(__u8 uhr_gi)
++{
++	switch (uhr_gi) {
++	case NL80211_RATE_INFO_UHR_GI_0_8:
++		return "0.8";
++	case NL80211_RATE_INFO_UHR_GI_1_6:
++		return "1.6";
++	case NL80211_RATE_INFO_UHR_GI_3_2:
++		return "3.2";
++	default:
++		return NULL;
++	}
++}
++
++static __u8 bitrate_get_uhr_ueqm_pattern(const struct nl80211_uhr_ueqm_pattern *ueqm,
++					 unsigned int nss, unsigned int mcs)
++{
++	if (!ueqm || nss < 2 || nss > 4 || mcs > 23)
++		return 0;
++
++	return (ueqm->pattern[nss - 2][mcs / 2] >> ((mcs & 1) * 4)) & 0xF;
++}
++
++static void bitrate_print_mcs_list_u16(__u16 mask, unsigned int max_mcs)
++{
++	unsigned int mcs;
++	bool first = true;
++
++	for (mcs = 0; mcs <= max_mcs; mcs++) {
++		if (!(mask & (1U << mcs)))
++			continue;
++
++		if (!first)
++			printf(",");
++		printf("%u", mcs);
++		first = false;
++	}
++}
++
++static void bitrate_print_mcs_list_u32(__u32 mask, unsigned int max_mcs,
++				       const struct nl80211_uhr_ueqm_pattern *ueqm,
++				       unsigned int nss)
++{
++	unsigned int mcs;
++	bool first = true;
++
++	for (mcs = 0; mcs <= max_mcs && mcs < 32; mcs++) {
++		__u8 pattern;
++		int pattern_idx;
++
++		if (!(mask & (1U << mcs)))
++			continue;
++
++		if (!first)
++			printf(",");
++		printf("%u", mcs);
++
++		pattern = bitrate_get_uhr_ueqm_pattern(ueqm, nss, mcs);
++		pattern_idx = ffs(pattern);
++		if (pattern_idx > 0 && !(pattern & (pattern - 1)))
++			printf(":%d", pattern_idx - 1);
++		else if (pattern)
++			printf(":0x%x", pattern);
++
++		first = false;
++	}
++}
++
++static bool bitrate_print_vht_values(const struct nl80211_txrate_vht *vht)
++{
++	unsigned int nss;
++	bool any = false;
++
++	for (nss = 0; nss < NL80211_VHT_NSS_MAX; nss++) {
++		if (!vht->mcs[nss])
++			continue;
++
++		if (any)
++			printf(" ");
++		printf("%u:", nss + 1);
++		bitrate_print_mcs_list_u16(vht->mcs[nss], 9);
++		any = true;
++	}
++
++	return any;
++}
++
++static bool bitrate_print_he_values(const struct nl80211_txrate_he *he)
++{
++	unsigned int nss;
++	bool any = false;
++
++	for (nss = 0; nss < NL80211_HE_NSS_MAX; nss++) {
++		if (!he->mcs[nss])
++			continue;
++
++		if (any)
++			printf(" ");
++		printf("%u:", nss + 1);
++		bitrate_print_mcs_list_u16(he->mcs[nss], 11);
++		any = true;
++	}
++
++	return any;
++}
++
++static bool bitrate_print_eht_values(const struct nl80211_txrate_eht *eht)
++{
++	unsigned int nss;
++	bool any = false;
++
++	for (nss = 0; nss < NL80211_EHT_NSS_MAX; nss++) {
++		if (!eht->mcs[nss])
++			continue;
++
++		if (any)
++			printf(" ");
++		printf("%u:", nss + 1);
++		bitrate_print_mcs_list_u16(eht->mcs[nss], 15);
++		any = true;
++	}
++
++	return any;
++}
++
++static bool bitrate_print_uhr_values(const struct nl80211_txrate_uhr *uhr,
++				     const struct nl80211_uhr_ueqm_pattern *ueqm)
++{
++	unsigned int nss;
++	bool any = false;
++
++	for (nss = 0; nss < NL80211_UHR_NSS_MAX; nss++) {
++		if (!uhr->mcs[nss])
++			continue;
++
++		if (any)
++			printf(" ");
++		printf("%u:", nss + 1);
++		bitrate_print_mcs_list_u32(uhr->mcs[nss], 23, ueqm, nss + 1);
++		any = true;
++	}
++
++	return any;
++}
++
++static void bitrate_print_vht_field(struct nlattr *attr)
++{
++	struct nl80211_txrate_vht vht = {};
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	if (nla_len(attr) < (int)sizeof(vht)) {
++		printf("disabled");
++		return;
++	}
++
++	memcpy(&vht, nla_data(attr), sizeof(vht));
++	if (!bitrate_print_vht_values(&vht))
++		printf("disabled");
++}
++
++static void bitrate_print_he_field(struct nlattr *attr)
++{
++	struct nl80211_txrate_he he = {};
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	if (nla_len(attr) < (int)sizeof(he)) {
++		printf("disabled");
++		return;
++	}
++
++	memcpy(&he, nla_data(attr), sizeof(he));
++	if (!bitrate_print_he_values(&he))
++		printf("disabled");
++}
++
++static void bitrate_print_eht_field(struct nlattr *attr)
++{
++	struct nl80211_txrate_eht eht = {};
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	if (nla_len(attr) < (int)sizeof(eht)) {
++		printf("disabled");
++		return;
++	}
++
++	memcpy(&eht, nla_data(attr), sizeof(eht));
++	if (!bitrate_print_eht_values(&eht))
++		printf("disabled");
++}
++
++static void bitrate_print_uhr_field(struct nlattr *attr,
++				    const struct nl80211_uhr_ueqm_pattern *ueqm)
++{
++	struct nl80211_txrate_uhr uhr = {};
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	if (nla_len(attr) < (int)sizeof(uhr)) {
++		printf("disabled");
++		return;
++	}
++
++	memcpy(&uhr, nla_data(attr), sizeof(uhr));
++	if (!bitrate_print_uhr_values(&uhr, ueqm))
++		printf("disabled");
++}
++
++static void bitrate_print_gi_flag_field(struct nlattr *attr, bool sgi)
++{
++	__u8 gi_mode;
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	gi_mode = nla_get_u8(attr);
++	if (sgi)
++		printf("%s",
++		       gi_mode == NL80211_TXRATE_FORCE_SGI ? "on" :
++		       gi_mode == NL80211_TXRATE_FORCE_LGI ?
++		       "disabled" : "disabled");
++	else
++		printf("%s",
++		       gi_mode == NL80211_TXRATE_FORCE_LGI ? "on" :
++		       gi_mode == NL80211_TXRATE_FORCE_SGI ?
++		       "disabled" : "disabled");
++}
++
++static void bitrate_print_he_gi_field(struct nlattr *attr)
++{
++	const char *gi;
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	gi = bitrate_he_gi_str(nla_get_u8(attr));
++	if (gi)
++		printf("%s", gi);
++	else
++		printf("disabled");
++}
++
++static void bitrate_print_eht_gi_field(struct nlattr *attr)
++{
++	const char *gi;
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	gi = bitrate_eht_gi_str(nla_get_u8(attr));
++	if (gi)
++		printf("%s", gi);
++	else
++		printf("disabled");
++}
++
++static void bitrate_print_uhr_gi_field(struct nlattr *attr)
++{
++	const char *gi;
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	gi = bitrate_uhr_gi_str(nla_get_u8(attr));
++	if (gi)
++		printf("%s", gi);
++	else
++		printf("disabled");
++}
++
++static void bitrate_print_ltf_field(struct nlattr *attr)
++{
++	int ltf;
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	ltf = bitrate_ltf_value(nla_get_u8(attr));
++	if (ltf)
++		printf("%d", ltf);
++	else
++		printf("disabled");
++}
++
++static void bitrate_print_uhr_elr_field(struct nlattr *attr)
++{
++	__u8 val;
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	val = nla_get_u8(attr);
++	if (val == NL80211_UHR_ELR_ENABLE)
++		printf("on");
++	else if (val == NL80211_UHR_ELR_DISABLE)
++		printf("off");
++	else
++		printf("disabled");
++}
++
++static void bitrate_print_2xldpc_field(struct nlattr *attr)
++{
++	__u8 val;
++
++	if (!attr) {
++		printf("default");
++		return;
++	}
++
++	val = nla_get_u8(attr);
++	if (val == NL80211_UHR_2XLDPC_ENABLE)
++		printf("on");
++	else if (val == NL80211_UHR_2XLDPC_DISABLE)
++		printf("off");
++	else
++		printf("disabled");
++}
++
++static void bitrate_print_band_header(unsigned int link_id, int band_id)
++{
++	const char *band = bitrate_band_name(band_id);
++
++	if (!band)
++		band = "unknown";
++
++	printf("Link %u [%s]\n", link_id, band);
++}
++
++static void bitrate_print_band_fields(struct nlattr *band_attr)
++{
++	struct nlattr *tb[NL80211_TXRATE_MAX + 1] = {};
++	const struct nl80211_uhr_ueqm_pattern *ueqm = NULL;
++
++	if (band_attr &&
++	    nla_parse_nested(tb, NL80211_TXRATE_MAX, band_attr, NULL))
++		memset(tb, 0, sizeof(tb));
++
++	if (tb[NL80211_TXRATE_UHR_UEQM_P] &&
++	    nla_len(tb[NL80211_TXRATE_UHR_UEQM_P]) >=
++		    (int)sizeof(struct nl80211_uhr_ueqm_pattern))
++		ueqm = nla_data(tb[NL80211_TXRATE_UHR_UEQM_P]);
++
++	bitrate_print_field_prefix("legacy");
++	bitrate_print_legacy_values(tb[NL80211_TXRATE_LEGACY]);
++	printf("\n");
++
++	bitrate_print_field_prefix("ht-mcs");
++	bitrate_print_ht_values(tb[NL80211_TXRATE_HT]);
++	printf("\n");
++
++	bitrate_print_field_prefix("vht-mcs");
++	bitrate_print_vht_field(tb[NL80211_TXRATE_VHT]);
++	printf("\n");
++
++	bitrate_print_field_prefix("he-mcs");
++	bitrate_print_he_field(tb[NL80211_TXRATE_HE]);
++	printf("\n");
++
++	bitrate_print_field_prefix("sgi");
++	bitrate_print_gi_flag_field(tb[NL80211_TXRATE_GI], true);
++	printf("\n");
++
++	bitrate_print_field_prefix("lgi");
++	bitrate_print_gi_flag_field(tb[NL80211_TXRATE_GI], false);
++	printf("\n");
++
++	bitrate_print_field_prefix("he-gi");
++	bitrate_print_he_gi_field(tb[NL80211_TXRATE_HE_GI]);
++	printf("\n");
++
++	bitrate_print_field_prefix("he-ltf");
++	bitrate_print_ltf_field(tb[NL80211_TXRATE_HE_LTF]);
++	printf("\n");
++
++	bitrate_print_field_prefix("he-ul-mcs");
++	bitrate_print_he_field(tb[NL80211_TXRATE_HE_UL]);
++	printf("\n");
++
++	bitrate_print_field_prefix("eht-mcs");
++	bitrate_print_eht_field(tb[NL80211_TXRATE_EHT]);
++	printf("\n");
++
++	bitrate_print_field_prefix("eht-gi");
++	bitrate_print_eht_gi_field(tb[NL80211_TXRATE_EHT_GI]);
++	printf("\n");
++
++	bitrate_print_field_prefix("eht-ltf");
++	bitrate_print_ltf_field(tb[NL80211_TXRATE_EHT_LTF]);
++	printf("\n");
++
++	bitrate_print_field_prefix("uhr-mcs");
++	bitrate_print_uhr_field(tb[NL80211_TXRATE_UHR], ueqm);
++	printf("\n");
++
++	bitrate_print_field_prefix("uhr-gi");
++	bitrate_print_uhr_gi_field(tb[NL80211_TXRATE_UHR_GI]);
++	printf("\n");
++
++	bitrate_print_field_prefix("uhr-ltf");
++	bitrate_print_ltf_field(tb[NL80211_TXRATE_UHR_LTF]);
++	printf("\n");
++
++	bitrate_print_field_prefix("uhr-elr");
++	bitrate_print_uhr_elr_field(tb[NL80211_TXRATE_UHR_ELR]);
++	printf("\n");
++
++	bitrate_print_field_prefix("2xldpc");
++	bitrate_print_2xldpc_field(tb[NL80211_TXRATE_UHR_2XLDPC]);
++	printf("\n");
++}
++
++static void bitrate_print_tx_rates(unsigned int link_id, struct nlattr *tx_rates,
++				   int default_band)
++{
++	struct nlattr *band_attr;
++	struct nlattr *band_24 = NULL, *band_5 = NULL, *band_6 = NULL;
++	int rem;
++	bool printed = false;
++
++	if (tx_rates) {
++		nla_for_each_nested(band_attr, tx_rates, rem) {
++			switch (nla_type(band_attr)) {
++			case NL80211_BAND_2GHZ:
++				band_24 = band_attr;
++				break;
++			case NL80211_BAND_5GHZ:
++				band_5 = band_attr;
++				break;
++			case NL80211_BAND_6GHZ:
++				band_6 = band_attr;
++				break;
++			}
++		}
++	}
++
++	if (!band_24 && !band_5 && !band_6) {
++		switch (default_band) {
++		case NL80211_BAND_2GHZ:
++			bitrate_print_band_header(link_id, NL80211_BAND_2GHZ);
++			bitrate_print_band_fields(NULL);
++			break;
++		case NL80211_BAND_5GHZ:
++			bitrate_print_band_header(link_id, NL80211_BAND_5GHZ);
++			bitrate_print_band_fields(NULL);
++			break;
++		case NL80211_BAND_6GHZ:
++			bitrate_print_band_header(link_id, NL80211_BAND_6GHZ);
++			bitrate_print_band_fields(NULL);
++			break;
++		default:
++			bitrate_print_band_header(link_id, -1);
++			printf("  default\n");
++			break;
++		}
++		return;
++	}
++
++	if (band_24) {
++		bitrate_print_band_header(link_id, NL80211_BAND_2GHZ);
++		bitrate_print_band_fields(band_24);
++		printed = true;
++	}
++	if (band_5) {
++		if (printed)
++			printf("\n");
++		bitrate_print_band_header(link_id, NL80211_BAND_5GHZ);
++		bitrate_print_band_fields(band_5);
++		printed = true;
++	}
++	if (band_6) {
++		if (printed)
++			printf("\n");
++		bitrate_print_band_header(link_id, NL80211_BAND_6GHZ);
++		bitrate_print_band_fields(band_6);
++	}
++}
++
++static int print_get_bitrates_handler(struct nl_msg *msg, void *arg)
++{
++	struct get_bitrates_ctx *ctx = arg;
++	struct nlattr *attrs[NL80211_ATTR_MAX + 1] = {};
++	struct genlmsghdr *gnlh = nlmsg_data(nlmsg_hdr(msg));
++	struct nlattr *link;
++	int rem;
++	bool printed = false;
++
++	nla_parse(attrs, NL80211_ATTR_MAX, genlmsg_attrdata(gnlh, 0),
++		  genlmsg_attrlen(gnlh, 0), NULL);
++
++	if (attrs[NL80211_ATTR_MLO_LINKS]) {
++		nla_for_each_nested(link, attrs[NL80211_ATTR_MLO_LINKS], rem) {
++			struct nlattr *link_attr;
++			struct nlattr *tx_rates = NULL;
++			unsigned int freq = 0;
++			int link_rem;
++			int link_id = -1;
++
++			nla_for_each_nested(link_attr, link, link_rem) {
++				if (nla_type(link_attr) == NL80211_ATTR_MLO_LINK_ID)
++					link_id = nla_get_u8(link_attr);
++				else if (nla_type(link_attr) == NL80211_ATTR_TX_RATES)
++					tx_rates = link_attr;
++				else if (nla_type(link_attr) == NL80211_ATTR_WIPHY_FREQ)
++					freq = nla_get_u32(link_attr);
++			}
++
++			if (link_id < 0)
++				continue;
++
++			if (ctx->link_id_set && link_id != (int)ctx->link_id)
++				continue;
++
++			if (printed)
++				printf("\n");
++
++			bitrate_print_tx_rates(link_id, tx_rates,
++					       bitrate_band_from_freq(freq));
++			printed = true;
++		}
++
++		if (!printed && ctx->link_id_set) {
++			bitrate_print_tx_rates(ctx->link_id, NULL, -1);
++			printed = true;
++		}
++	} else {
++		bitrate_print_tx_rates(ctx->link_id_set ?
++				       ctx->link_id : 0,
++				       attrs[NL80211_ATTR_TX_RATES],
++				       attrs[NL80211_ATTR_WIPHY_FREQ] ?
++				       bitrate_band_from_freq(
++					       nla_get_u32(attrs[NL80211_ATTR_WIPHY_FREQ])) :
++				       -1);
++		printed = true;
++	}
++
++	if (!printed)
++		bitrate_print_tx_rates(ctx->link_id_set ? ctx->link_id : 0,
++				       NULL, -1);
++
++	return NL_SKIP;
++}
++
++static int handle_get_bitrates(struct nl80211_state *state,
++			       struct nl_msg *msg,
++			       int argc, char **argv,
++			       enum id_input id)
++{
++	char *endptr;
++	unsigned long link_id;
++
++	memset(&get_bitrates_ctx, 0, sizeof(get_bitrates_ctx));
++
++	if (argc == 0) {
++		register_handler(print_get_bitrates_handler, &get_bitrates_ctx);
++		return 0;
++	}
++
++	if (argc != 2 || strcmp(argv[0], "-l"))
++		return 1;
++
++	link_id = strtoul(argv[1], &endptr, 10);
++	if (*endptr || link_id > MAX_MLD_LINK)
++		return 1;
++
++	get_bitrates_ctx.link_id_set = true;
++	get_bitrates_ctx.link_id = link_id;
++
++	register_handler(print_get_bitrates_handler, &get_bitrates_ctx);
++	return 0;
++}
++
++COMMAND(get, bitrates, "[-l] <link id>",
++	NL80211_CMD_GET_INTERFACE, 0, CIB_NETDEV, handle_get_bitrates,
++	"Retrieve the currently configured bitrate mask.");
