@@ -1,0 +1,141 @@
+From a3a1e6e4c35fe9575ba89fca588690319daebe42 Mon Sep 17 00:00:00 2001
+From: Gudiwada Adithya <agudiwad@qti.qualcomm.com>
+Date: Mon, 16 Nov 2026 15:24:32 +0530
+Subject: [PATCH] QSDK:CP:iw: Add radio index support for antenna gain
+ configuration
+
+The antenna_gain command configured antenna gain at PHY level without
+providing any radio-specific information. On multi-radio devices, the
+kernel could not determine the target radio, preventing the driver from
+programming the corresponding firmware instance.
+
+Add optional radio index support to the antenna_gain command and pass
+the selected radio through NL80211_WIPHY_RADIO_INDEX. Also add
+validation to reject invalid radio index values before the request is
+sent to the kernel.
+
+Command Usage:
+iw phy <phy name> set antenna_gain radio_idx <radio_id> <antenna_gain in dbm>
+
+Signed-off-by: Gudiwada Adithya <agudiwad@qti.qualcomm.com>
+---
+ phy.c | 78 +++++++++++++++++++++++++++++++++++++++++------------------
+ 1 file changed, 55 insertions(+), 23 deletions(-)
+
+diff --git a/phy.c b/phy.c
+index 902b9d3..81f3ea1 100644
+--- a/phy.c
++++ b/phy.c
+@@ -1069,35 +1069,60 @@ COMMAND(set, sta_dfs_en, "<0|1>",
+ 	"transmit power is greater than or equal to 23 dBm.\n"
+ 	"Usage: iw phy <phyname> set sta_dfs_en <0|1>");
+ 
++/*
++ * Parse an optional "<keyword> <idx>" radio index selector out of
++ * argv[0..1] and put it into msg as NL80211_ATTR_WIPHY_RADIO_INDEX.
++ * Returns the number of argv elements consumed (0 if the keyword is
++ * not present), or a negative errno on invalid input.
++ */
++static int parse_radio_idx(struct nl_msg *msg, const char *keyword,
++			    char **argv, int argc)
++{
++	unsigned long radio_idx;
++	char *endptr;
++
++	if (argc < 2 || strcmp(argv[0], keyword))
++		return 0;
++
++	if (argv[1][0] == '-') {
++		printf("Invalid value: %s, radio index cannot be negative\n",
++		       argv[1]);
++		return -EINVAL;
++	}
++
++	errno = 0;
++	radio_idx = strtoul(argv[1], &endptr, 10);
++	if (endptr == argv[1] || *endptr || errno == ERANGE ||
++	    radio_idx > UINT8_MAX) {
++		printf("Invalid value for radio index\n");
++		return -EINVAL;
++	}
++
++	NLA_PUT_U8(msg, NL80211_ATTR_WIPHY_RADIO_INDEX, (uint8_t)radio_idx);
++	return 2;
++
++ nla_put_failure:
++	return -ENOBUFS;
++}
++
+ static int handle_txpower(struct nl80211_state *state,
+ 			  struct nl_msg *msg,
+ 			  int argc, char **argv,
+ 			  enum id_input id)
+ {
+ 	enum nl80211_tx_power_setting type;
+-	int mbm, i = 0, max_argc;
++	int mbm, i = 0, max_argc, ret;
+ 	bool phy_path = (id == II_PHY_NAME || id == II_PHY_IDX);
+ 
+ 	/* Check if a radio index is provided (CIB_PHY path only) */
+-	if (phy_path && argc >= 2 && !strcmp(argv[0], "radio")) {
+-		unsigned long radio_idx;
+-		char *end;
+-
+-		if (argv[1][0] == '-') {
+-			printf("Invalid value: %s, radio index cannot be negative\n",
+-			       argv[1]);
+-			return 1;
+-		}
+-
+-		radio_idx = strtoul(argv[1], &end, 10);
+-		if (*end || errno == ERANGE || radio_idx > UINT8_MAX) {
+-			printf("Invalid value for radio index\n");
++	if (phy_path) {
++		ret = parse_radio_idx(msg, "radio", argv, argc);
++		if (ret == -EINVAL)
+ 			return 1;
+-		}
+-
+-		NLA_PUT_U8(msg, NL80211_ATTR_WIPHY_RADIO_INDEX, (uint8_t)radio_idx);
+-		i = 2;
+-		argc -= 2;
++		if (ret < 0)
++			return ret;
++		i = ret;
++		argc -= ret;
+ 	}
+ 
+ 	/* get the required args */
+@@ -1381,10 +1406,17 @@ static int handle_antenna_gain(struct nl80211_state *state,
+ 			       enum id_input id)
+ {
+ 	char *endptr;
+-	int dbm;
++	int dbm, ret;
+ 
+-	/* get the required args */
+-	if (argc != 1)
++	if (argc == 3) {
++		ret = parse_radio_idx(msg, "radio_idx", argv, argc);
++		if (ret < 0)
++			return ret == -EINVAL ? 1 : ret;
++		if (ret != 2)
++			return 1;
++		argv += ret;
++		argc -= ret;
++	} else if (argc != 1)
+ 		return 1;
+ 
+ 	dbm = strtol(argv[0], &endptr, 10);
+@@ -1398,7 +1430,7 @@ static int handle_antenna_gain(struct nl80211_state *state,
+  nla_put_failure:
+ 	return -ENOBUFS;
+ }
+-COMMAND(set, antenna_gain, "<antenna gain in dBm>",
++COMMAND(set, antenna_gain, "[radio_idx <radio_idx>] <antenna gain in dBm>",
+ 	NL80211_CMD_SET_WIPHY, 0, CIB_PHY, handle_antenna_gain,
+ 	"Specify antenna gain.");
+ 
+-- 
+2.34.1
+
