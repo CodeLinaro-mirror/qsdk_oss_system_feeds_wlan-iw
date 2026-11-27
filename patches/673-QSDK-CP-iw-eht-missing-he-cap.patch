@@ -1,0 +1,63 @@
+From 9d2c8837447872649630d18cd84d7a5670e00716 Mon Sep 17 00:00:00 2001
+From: sai Maddali <saimadda@qti.qualcomm.com>
+Date: Fri, 27 Nov 2026 15:56:24 +0530
+Subject: [PATCH] QSDK:CP:iw: Prevent EHT scan crash when HE capabilities are
+ missing
+
+iw can crash while printing scan results when an EHT Capabilities IE is
+present but the HE Capabilities IE is missing or too short. The EHT
+printer may then dereference invalid HE capability data.
+
+Track the HE capability length, validate extension IE lengths, and use
+zeroed fallback data when HE capabilities are unavailable.
+
+Signed-off-by: sai Maddali <saimadda@qti.qualcomm.com>
+---
+ scan.c | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/scan.c b/scan.c
+index 313ad42..90aba27 100644
+--- a/scan.c
++++ b/scan.c
+@@ -760,6 +760,7 @@ struct ie_context {
+ 	bool from_ap;
+ 	bool is_vht_cap;
+ 	const uint8_t *he_cap;
++	uint8_t he_cap_len;
+ };
+ 
+ static void print_ssid(const uint8_t type, uint8_t len, const uint8_t *data,
+@@ -2635,8 +2636,15 @@ static void print_he_oper(const uint8_t type, uint8_t len, const uint8_t *data,
+ static void print_eht_capa(const uint8_t type, uint8_t len,
+ 			   const uint8_t *data, const struct ie_context *ctx)
+ {
++	static const uint8_t empty_he_cap[7] = { 0 };
++	const uint8_t *he_cap = ctx->he_cap;
++
+ 	printf("\n");
+-	print_eht_capability(data, len, ctx->he_cap, ctx->from_ap);
++	/* The EHT printer reads HE PHY capability bytes 5 and 6. */
++	if (!he_cap || ctx->he_cap_len < sizeof(empty_he_cap))
++		he_cap = empty_he_cap;
++
++	print_eht_capability(data, len, he_cap, ctx->from_ap);
+ }
+ 
+ static void _print_multi_link(const uint8_t type, uint8_t len, const uint8_t *data,
+@@ -2708,10 +2716,9 @@ static void init_context(struct ie_context *ctx,
+ 			ctx->is_vht_cap = true;
+ 			break;
+ 		case EID_EXTENSION:
+-			switch (pos[2]) {
+-			case EID_EXT_HE_CAPABILITY:
++			if (pos[1] && pos[2] == EID_EXT_HE_CAPABILITY) {
+ 				ctx->he_cap = pos + 3;
+-				break;
++				ctx->he_cap_len = pos[1] - 1;
+ 			}
+ 			break;
+ 		}
+-- 
+2.34.1
+
