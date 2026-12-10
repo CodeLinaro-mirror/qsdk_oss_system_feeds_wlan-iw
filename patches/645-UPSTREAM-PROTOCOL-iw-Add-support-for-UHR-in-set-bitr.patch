@@ -43,11 +43,9 @@ Signed-off-by: Suraj P Kizhakkethil <suraj.kizhakkethil@oss.qualcomm.com>
  nl80211.h |  53 ++++++++
  2 files changed, 397 insertions(+), 27 deletions(-)
 
-diff --git a/bitrate.c b/bitrate.c
-index 34d19d1..313eefd 100644
 --- a/bitrate.c
 +++ b/bitrate.c
-@@ -3,16 +3,122 @@
+@@ -3,16 +3,125 @@
  #include "nl80211.h"
  #include "iw.h"
  
@@ -69,7 +67,8 @@ index 34d19d1..313eefd 100644
 +
 +	return 1;
 +}
-+
+ 
+-static int parse_rate_chunk(const char *arg, __u8 *nss, __u16 *mcs, unsigned int mode)
 +static bool allowed_ueqm_pattern(__u8 nss, __u8 mcs, int pattern)
 +{
 +	/*
@@ -115,6 +114,9 @@ index 34d19d1..313eefd 100644
 +	if (sscanf(arg, "%d", &inss) != 1)
 +		return 0;
 +
++	if (inss < 1 || inss > NL80211_UHR_NSS_MAX)
++		return 0;
++
 +	s = strchr(arg, ':');
 +	if (!s)
 +		return 0;
@@ -149,8 +151,7 @@ index 34d19d1..313eefd 100644
 +			return 0;
 +		}
 +	}
- 
--static int parse_rate_chunk(const char *arg, __u8 *nss, __u16 *mcs, unsigned int mode)
++
 +	return 1;
 +}
 +
@@ -173,7 +174,7 @@ index 34d19d1..313eefd 100644
  		max_mcs = 15;
  		max_nss = NL80211_EHT_NSS_MAX;
  	} else if (mode == NL80211_TXRATE_HE) {
-@@ -40,12 +146,34 @@ static int parse_rate_chunk(const char *
+@@ -40,12 +149,34 @@ static int parse_rate_chunk(const char *
  			return 0;
  
  		*nss = inss;
@@ -192,11 +193,11 @@ index 34d19d1..313eefd 100644
 +		if (mode == NL80211_TXRATE_UHR) {
 +			if (!parse_ueqm_pattern(arg, &pattern))
 +				return 1;
- 
++
 +			for (i = mcs_start; i <= mcs_end; i++) {
 +				if (!allowed_ueqm_pattern(inss, i, pattern))
 +					return 0;
-+
+ 
 +				ueqm_pattern->pattern[inss - 2][i/2] |=
 +					BIT(pattern) << (i & BIT(0)) * 4;
 +			}
@@ -210,7 +211,7 @@ index 34d19d1..313eefd 100644
  			count = sscanf(arg, "%u:%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u",
  				       &inss, &tab[0], &tab[1], &tab[2], &tab[3],
  				       &tab[4], &tab[5], &tab[6], &tab[7], &tab[8],
-@@ -69,35 +197,44 @@ static int parse_rate_chunk(const char *
+@@ -69,35 +200,44 @@ static int parse_rate_chunk(const char *
  
  		*nss = inss;
  		for (i = 0; i < count - 1; i++) {
@@ -229,28 +230,28 @@ index 34d19d1..313eefd 100644
  
 -static int parse_vht_chunk(const char *arg, __u8 *nss, __u16 *mcs)
 +static int parse_vht_chunk(const char *arg, __u8 *nss, __u32 *mcs)
- {
--	return parse_rate_chunk(arg, nss, mcs, NL80211_TXRATE_VHT);
++{
 +	return parse_rate_chunk(arg, nss, mcs, NULL, NL80211_TXRATE_VHT);
- }
- 
--static int parse_he_chunk(const char *arg, __u8 *nss, __u16 *mcs)
++}
++
 +static int parse_he_chunk(const char *arg, __u8 *nss, __u32 *mcs)
  {
--	return parse_rate_chunk(arg, nss, mcs, NL80211_TXRATE_HE);
+-	return parse_rate_chunk(arg, nss, mcs, NL80211_TXRATE_VHT);
 +	return parse_rate_chunk(arg, nss, mcs, NULL, NL80211_TXRATE_HE);
  }
  
--static int parse_eht_chunk(const char *arg, __u8 *nss, __u16 *mcs)
+-static int parse_he_chunk(const char *arg, __u8 *nss, __u16 *mcs)
 +static int parse_eht_chunk(const char *arg, __u8 *nss, __u32 *mcs)
  {
--	return parse_rate_chunk(arg, nss, mcs, NL80211_TXRATE_EHT);
+-	return parse_rate_chunk(arg, nss, mcs, NL80211_TXRATE_HE);
 +	return parse_rate_chunk(arg, nss, mcs, NULL, NL80211_TXRATE_EHT);
-+}
-+
+ }
+ 
+-static int parse_eht_chunk(const char *arg, __u8 *nss, __u16 *mcs)
 +static int parse_uhr_chunk(const char *arg, __u8 *nss, __u32 *mcs,
 +			   struct nl80211_uhr_ueqm_pattern *ueqm_pattern)
-+{
+ {
+-	return parse_rate_chunk(arg, nss, mcs, NL80211_TXRATE_EHT);
 +	return parse_rate_chunk(arg, nss, mcs, ueqm_pattern,
 +				NL80211_TXRATE_UHR);
  }
@@ -264,7 +265,7 @@ index 34d19d1..313eefd 100644
  	int i;
  
  	memset(txrate_vht, 0, sizeof(*txrate_vht));
-@@ -107,7 +244,7 @@ static int setup_vht(struct nl80211_txra
+@@ -107,7 +247,7 @@ static int setup_vht(struct nl80211_txra
  			return 0;
  
  		nss--;
@@ -273,7 +274,7 @@ index 34d19d1..313eefd 100644
  	}
  
  	return 1;
-@@ -117,7 +254,7 @@ static int setup_he(struct nl80211_txrat
+@@ -117,7 +257,7 @@ static int setup_he(struct nl80211_txrat
  		    int argc, char **argv)
  {
  	__u8 nss;
@@ -282,7 +283,7 @@ index 34d19d1..313eefd 100644
  	int i;
  
  	memset(txrate_he, 0, sizeof(*txrate_he));
-@@ -127,7 +264,7 @@ static int setup_he(struct nl80211_txrat
+@@ -127,7 +267,7 @@ static int setup_he(struct nl80211_txrat
  			return 0;
  
  		nss--;
@@ -291,7 +292,7 @@ index 34d19d1..313eefd 100644
  	}
  
  	return 1;
-@@ -137,7 +274,7 @@ static int setup_eht(struct nl80211_txra
+@@ -137,7 +277,7 @@ static int setup_eht(struct nl80211_txra
  		    int argc, char **argv)
  {
  	__u8 nss;
@@ -300,7 +301,7 @@ index 34d19d1..313eefd 100644
  	int i;
  
  	memset(txrate_eht, 0, sizeof(*txrate_eht));
-@@ -147,7 +284,38 @@ static int setup_eht(struct nl80211_txra
+@@ -147,7 +287,38 @@ static int setup_eht(struct nl80211_txra
  			return 0;
  
  		nss--;
@@ -340,7 +341,7 @@ index 34d19d1..313eefd 100644
  	}
  
  	return 1;
-@@ -191,6 +359,24 @@ static int parse_eht_gi(char *eht_gi)
+@@ -191,6 +362,24 @@ static int parse_eht_gi(char *eht_gi)
  	return -1;
  }
  
@@ -365,7 +366,7 @@ index 34d19d1..313eefd 100644
  
  #define VHT_ARGC_MAX	100
  
-@@ -212,6 +398,8 @@ int set_bitrates(struct nl_msg *msg,
+@@ -212,6 +401,8 @@ int set_bitrates(struct nl_msg *msg,
  	bool have_he_mcs_6 = false;
  	bool have_eht_mcs_24 = false, have_eht_mcs_5 = false;
  	bool have_eht_mcs_6 = false;
@@ -374,7 +375,7 @@ index 34d19d1..313eefd 100644
  	uint8_t ht_mcs_24[77], ht_mcs_5[77];
  	int n_ht_mcs_24 = 0, n_ht_mcs_5 = 0;
  	struct nl80211_txrate_vht txrate_vht_24 = {};
-@@ -224,6 +412,9 @@ int set_bitrates(struct nl_msg *msg,
+@@ -224,6 +415,9 @@ int set_bitrates(struct nl_msg *msg,
  	struct nl80211_txrate_eht txrate_eht_24 = {};
  	struct nl80211_txrate_eht txrate_eht_5 = {};
  	struct nl80211_txrate_eht txrate_eht_6 = {};
@@ -384,7 +385,7 @@ index 34d19d1..313eefd 100644
  	uint8_t *mcs = NULL;
  	int *n_mcs = NULL;
  	char *vht_argv_5[VHT_ARGC_MAX] = {}; char *vht_argv_24[VHT_ARGC_MAX] = {};
-@@ -232,15 +423,19 @@ int set_bitrates(struct nl_msg *msg,
+@@ -232,15 +426,19 @@ int set_bitrates(struct nl_msg *msg,
  	char *he_ul_argv_5[VHT_ARGC_MAX] = {}; char *he_ul_argv_24[VHT_ARGC_MAX] = {};
  	char *eht_argv_5[VHT_ARGC_MAX] = {}; char *eht_argv_24[VHT_ARGC_MAX] = {};
  	char *eht_argv_6[VHT_ARGC_MAX] = {};
@@ -406,7 +407,7 @@ index 34d19d1..313eefd 100644
  	int sgi_24 = 0, sgi_5 = 0, lgi_24 = 0, lgi_5 = 0;
  	int has_he_gi_24 = 0, has_he_gi_5 = 0, has_he_ltf_24 = 0, has_he_ltf_5 = 0;
  	int has_he_gi_6 = 0, has_he_ltf_6 = 0;
-@@ -250,6 +445,14 @@ int set_bitrates(struct nl_msg *msg,
+@@ -250,6 +448,14 @@ int set_bitrates(struct nl_msg *msg,
  	int has_eht_gi_6 = 0, has_eht_ltf_6 = 0;
  	int eht_gi = 0, eht_ltf = 0;
  	char *eht_gi_argv = NULL;
@@ -421,7 +422,7 @@ index 34d19d1..313eefd 100644
  
  	enum {
  		S_NONE,
-@@ -264,6 +467,9 @@ int set_bitrates(struct nl_msg *msg,
+@@ -264,6 +470,9 @@ int set_bitrates(struct nl_msg *msg,
  		S_EHT,
  		S_EHT_GI,
  		S_EHT_LTF,
@@ -431,7 +432,7 @@ index 34d19d1..313eefd 100644
  	} parser_state = S_NONE;
  
  	if (!strcmp(argv[0], "-l")) {
-@@ -370,6 +576,27 @@ int set_bitrates(struct nl_msg *msg,
+@@ -370,6 +579,27 @@ int set_bitrates(struct nl_msg *msg,
  			eht_argv = eht_argv_6;
  			eht_argc = &eht_argc_6;
  			have_eht_mcs_6 = true;
@@ -459,7 +460,7 @@ index 34d19d1..313eefd 100644
  		} else if (strcmp(argv[i], "sgi-2.4") == 0) {
  			sgi_24 = 1;
  			parser_state = S_GI;
-@@ -418,6 +645,24 @@ int set_bitrates(struct nl_msg *msg,
+@@ -418,6 +648,24 @@ int set_bitrates(struct nl_msg *msg,
  		} else if (strcmp(argv[i], "eht-ltf-6") == 0) {
  			has_eht_ltf_6 = 1;
  			parser_state = S_EHT_LTF;
@@ -484,7 +485,7 @@ index 34d19d1..313eefd 100644
  		} else if (strcmp(argv[i], "he-ul-mcs-2.4") == 0) {
                           if (have_he_ul_mcs_24)
                                  return 1;
-@@ -493,6 +738,22 @@ int set_bitrates(struct nl_msg *msg,
+@@ -493,6 +741,22 @@ int set_bitrates(struct nl_msg *msg,
  				return 1;
  			eht_ltf = eht_ltf >> 1;
  			break;
@@ -507,7 +508,7 @@ index 34d19d1..313eefd 100644
  		default:
  			if (attr != NL80211_ATTR_TX_RATES)
  				goto next;
-@@ -536,6 +797,21 @@ next:
+@@ -536,6 +800,21 @@ next:
  		if (!setup_eht(&txrate_eht_6, eht_argc_6, eht_argv_6))
  			return -EINVAL;
  
@@ -529,7 +530,7 @@ index 34d19d1..313eefd 100644
  	if (sgi_5 && lgi_5)
  		return 1;
  
-@@ -554,6 +830,12 @@ next:
+@@ -554,6 +833,12 @@ next:
  			return 1;
  	}
  
@@ -542,7 +543,7 @@ index 34d19d1..313eefd 100644
  	if (have_he_ul_mcs_24)
                  if (!setup_he(&txrate_he_ul_24, he_ul_argc_24, he_ul_argv_24))
                          return -EINVAL;
-@@ -568,7 +850,8 @@ next:
+@@ -568,7 +853,8 @@ next:
  
  	if (have_legacy_24 || have_ht_mcs_24 || have_vht_mcs_24 || have_he_mcs_24 ||
  	    sgi_24 || lgi_24 || has_he_gi_24 || has_he_ltf_24 || have_he_ul_mcs_24 ||
@@ -552,7 +553,7 @@ index 34d19d1..313eefd 100644
  		nl_band = nla_nest_start(msg, NL80211_BAND_2GHZ);
  		if (!nl_band)
  			goto nla_put_failure;
-@@ -592,10 +875,21 @@ next:
+@@ -592,10 +878,21 @@ next:
  		if (have_eht_mcs_24)
  			nla_put(msg, NL80211_TXRATE_EHT, sizeof(txrate_eht_24),
  				&txrate_eht_24);
@@ -574,7 +575,7 @@ index 34d19d1..313eefd 100644
  		if (have_he_ul_mcs_24)
                          nla_put(msg, NL80211_TXRATE_HE_UL, sizeof(txrate_he_ul_24),
                                  &txrate_he_ul_24);
-@@ -604,7 +898,8 @@ next:
+@@ -604,7 +901,8 @@ next:
  
  	if (have_legacy_5 || have_ht_mcs_5 || have_vht_mcs_5 || have_he_mcs_5 ||
  	    sgi_5 || lgi_5 || has_he_gi_5 || has_he_ltf_5 || have_he_ul_mcs_5 ||
@@ -584,7 +585,7 @@ index 34d19d1..313eefd 100644
  		nl_band = nla_nest_start(msg, NL80211_BAND_5GHZ);
  		if (!nl_band)
  			goto nla_put_failure;
-@@ -628,10 +923,21 @@ next:
+@@ -628,10 +926,21 @@ next:
  		if (have_eht_mcs_5)
  			nla_put(msg, NL80211_TXRATE_EHT, sizeof(txrate_eht_5),
  				&txrate_eht_5);
@@ -607,7 +608,7 @@ index 34d19d1..313eefd 100644
  		if (have_he_ul_mcs_5)
                          nla_put(msg, NL80211_TXRATE_HE_UL, sizeof(txrate_he_ul_5),
                                  &txrate_he_ul_5);
-@@ -639,7 +945,7 @@ next:
+@@ -639,7 +948,7 @@ next:
  	}
  
  	if (have_he_mcs_6 || has_he_gi_6 || has_he_ltf_6 || have_eht_mcs_6 ||
@@ -616,7 +617,7 @@ index 34d19d1..313eefd 100644
  		nl_band = nla_nest_start(msg, NL80211_BAND_6GHZ);
  		if (!nl_band)
  			goto nla_put_failure;
-@@ -653,10 +959,21 @@ next:
+@@ -653,10 +962,21 @@ next:
  		if (have_eht_mcs_6)
  			nla_put(msg, NL80211_TXRATE_EHT, sizeof(txrate_eht_6),
  				&txrate_eht_6);
@@ -638,7 +639,7 @@ index 34d19d1..313eefd 100644
  		nla_nest_end(msg, nl_band);
  	}
  
-@@ -676,9 +993,9 @@ static int handle_bitrates(struct nl8021
+@@ -676,9 +996,9 @@ static int handle_bitrates(struct nl8021
  }
  
  #define DESCR_LEGACY "[legacy-<2.4|5> <legacy rate in Mbps>*]"
@@ -650,11 +651,9 @@ index 34d19d1..313eefd 100644
  	NL80211_CMD_SET_TX_BITRATE_MASK, 0, CIB_NETDEV, handle_bitrates,
  	"Sets up the specified rate masks.\n"
  	"Not passing any arguments would clear the existing mask (if any).");
-diff --git a/nl80211.h b/nl80211.h
-index 62c1b2d..b6b892f 100644
 --- a/nl80211.h
 +++ b/nl80211.h
-@@ -3876,6 +3876,30 @@ enum nl80211_eht_ltf {
+@@ -3994,6 +3994,30 @@ enum nl80211_eht_ltf {
  };
  
  /**
@@ -685,7 +684,7 @@ index 62c1b2d..b6b892f 100644
   * enum nl80211_eht_ru_alloc - EHT RU allocation values
   * @NL80211_RATE_INFO_EHT_RU_ALLOC_26: 26-tone RU allocation
   * @NL80211_RATE_INFO_EHT_RU_ALLOC_52: 52-tone RU allocation
-@@ -5687,6 +5711,11 @@ enum nl80211_key_attributes {
+@@ -5803,6 +5827,11 @@ enum nl80211_key_attributes {
   * 	see &struct nl80211_txrate_eht
   * @NL80211_TXRATE_EHT_GI: configure EHT GI, 0.8us, 1.6us and 3.2us.
   * @NL80211_TXRATE_EHT_LTF: configure EHT LTF, 1XLTF, 2XLTF and 4XLTF.
@@ -697,7 +696,7 @@ index 62c1b2d..b6b892f 100644
   * @__NL80211_TXRATE_AFTER_LAST: internal
   * @NL80211_TXRATE_MAX: highest TX rate attribute
   */
-@@ -5703,6 +5732,10 @@ enum nl80211_tx_rate_attributes {
+@@ -5819,6 +5848,10 @@ enum nl80211_tx_rate_attributes {
  	NL80211_TXRATE_EHT,
  	NL80211_TXRATE_EHT_GI,
  	NL80211_TXRATE_EHT_LTF,
@@ -708,7 +707,7 @@ index 62c1b2d..b6b892f 100644
  
  	/* keep last */
  	__NL80211_TXRATE_AFTER_LAST,
-@@ -5722,6 +5755,7 @@ struct nl80211_txrate_vht {
+@@ -5838,6 +5871,7 @@ struct nl80211_txrate_vht {
  
  #define NL80211_HE_NSS_MAX		8
  #define NL80211_EHT_NSS_MAX             16
@@ -716,7 +715,7 @@ index 62c1b2d..b6b892f 100644
  /**
   * struct nl80211_txrate_he - HE MCS/NSS txrate bitmap
   * @mcs: MCS bitmap table for each NSS (array index 0 for 1 stream, etc.)
-@@ -5745,6 +5779,25 @@ struct nl80211_txrate_eht {
+@@ -5861,6 +5895,25 @@ struct nl80211_txrate_eht {
  };
  
  /**
